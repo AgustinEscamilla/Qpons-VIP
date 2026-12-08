@@ -40,6 +40,22 @@ export class AuthController {
     return this.authService.updateProfile(user, input);
   }
 
+  @Post('media/sign-upload')
+  @UseGuards(JwtAuthGuard)
+  signMediaUpload(@CurrentUser() user: AuthenticatedUser, @Body() input: { resourceType?: string }) {
+    if (input.resourceType !== 'image' && input.resourceType !== 'video') {
+      throw new BadRequestException('El tipo de archivo debe ser imagen o video.');
+    }
+    return this.mediaStorage.createSignedUpload(user.id, input.resourceType);
+  }
+
+  @Post('profile/photo-url')
+  @UseGuards(JwtAuthGuard)
+  saveProfilePhotoUrl(@CurrentUser() user: AuthenticatedUser, @Body() input: { imageUrl?: string }) {
+    if (!input.imageUrl) throw new BadRequestException('La URL de la imagen es obligatoria.');
+    return this.authService.updateProfilePhoto(user, input.imageUrl);
+  }
+
   @Post('profile/photo')
   @UseGuards(JwtAuthGuard)
   @UseInterceptors(FileInterceptor('image', {

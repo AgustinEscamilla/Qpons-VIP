@@ -1,4 +1,5 @@
-import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from './client.js';
+import { apiDelete, apiGet, apiPatch, apiPost } from './client.js';
+import { mediaApi } from './media.service.js';
 
 // Consultas privadas del negocio; siempre requieren el token JWT de la sesión.
 export const businessApi = {
@@ -18,17 +19,6 @@ export const businessApi = {
   saveWeeklySchedule: (payload, token) => apiPost('/business/service-hours/weekly', payload, token),
   createCoupon: (payload, token) => apiPost('/business/coupons', payload, token),
   updateCoupon: (couponId, payload, token) => apiPatch(`/business/coupons/${couponId}`, payload, token),
-  uploadCouponImage: (asset, token) => {
-    const formData = new FormData();
-    if (asset.file) {
-      formData.append('image', asset.file);
-    } else {
-      formData.append('image', {
-        uri: asset.uri,
-        name: asset.fileName || `cupon-${Date.now()}.jpg`,
-        type: asset.mimeType || 'image/jpeg',
-      });
-    }
-    return apiUpload('/business/coupons/image', formData, token);
-  },
+  uploadCouponImage: async (asset, token) => ({ imageUrl: await mediaApi.uploadAsset(asset, 'image', token) }),
+  uploadProfileVideo: (asset, token) => mediaApi.uploadAsset(asset, 'video', token),
 };

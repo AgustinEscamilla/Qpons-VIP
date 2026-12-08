@@ -16,22 +16,48 @@ type UploadedImage = {
 export class MediaStorageService {
   private readonly cloudinaryEnabled: boolean;
   private readonly production: boolean;
+  private readonly cloudinaryCredentials: { cloudName: string; apiKey: string; apiSecret: string } | null;
 
   constructor(config: ConfigService) {
+    const cloudinaryUrl = config.get<string>('CLOUDINARY_URL')?.trim();
     const cloudName = config.get<string>('CLOUDINARY_CLOUD_NAME')?.trim();
     const apiKey = config.get<string>('CLOUDINARY_API_KEY')?.trim();
     const apiSecret = config.get<string>('CLOUDINARY_API_SECRET')?.trim();
     const configuredValues = [cloudName, apiKey, apiSecret].filter(Boolean).length;
+    let credentials: { cloudName: string; apiKey: string; apiSecret: string } | null = null;
 
-    if (configuredValues > 0 && configuredValues < 3) {
-      throw new Error('Configura CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET juntos.');
+    if (cloudinaryUrl) {
+      try {
+        const parsedUrl = new URL(cloudinaryUrl);
+        const parsedCredentials = {
+          cloudName: decodeURIComponent(parsedUrl.hostname),
+          apiKey: decodeURIComponent(parsedUrl.username),
+          apiSecret: decodeURIComponent(parsedUrl.password),
+        };
+        if (parsedUrl.protocol !== 'cloudinary:' || !parsedCredentials.cloudName || !parsedCredentials.apiKey || !parsedCredentials.apiSecret) {
+          throw new Error();
+        }
+        credentials = parsedCredentials;
+      } catch {
+        throw new Error('CLOUDINARY_URL debe contener credenciales Cloudinary válidas.');
+      }
+    } else if (configuredValues > 0 && configuredValues < 3) {
+      throw new Error('Configura CLOUDINARY_URL o las tres variables CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.');
+    } else if (cloudName && apiKey && apiSecret) {
+      credentials = { cloudName, apiKey, apiSecret };
     }
 
-    this.cloudinaryEnabled = configuredValues === 3;
+    this.cloudinaryEnabled = Boolean(credentials);
     this.production = config.get<string>('NODE_ENV') === 'production';
+    this.cloudinaryCredentials = credentials;
 
-    if (cloudName && apiKey && apiSecret) {
-      cloudinary.config({ cloud_name: cloudName, api_key: apiKey, api_secret: apiSecret, secure: true });
+    if (credentials) {
+      cloudinary.config({
+        cloud_name: credentials.cloudName,
+        api_key: credentials.apiKey,
+        api_secret: credentials.apiSecret,
+        secure: true,
+      });
     }
   }
 
@@ -49,10 +75,34 @@ export class MediaStorageService {
     }
 
     if (this.production) {
-      throw new ServiceUnavailableException('El almacenamiento de imágenes no está configurado.');
+      throw new ServiceUnavailableException('Almacenamiento de medios sin configurar en el backend: define CLOUDINARY_URL o las tres variables CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.');
     }
 
     return this.saveLocally(file, safeFolder);
+  }
+
+  /** Firma una carga directa para que archivos grandes no pasen por la función de Vercel. */
+  createSignedUpload(userId: number | string, resourceType: 'image' | 'video') {
+    if (!this.cloudinaryCredentials) {
+      throw new ServiceUnavailableException('Almacenamiento de medios sin configurar en el backend: define CLOUDINARY_URL o las tres variables CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY y CLOUDINARY_API_SECRET.');
+    }
+
+    const folder = this.normalizeFolder(`business/${userId}`);
+    const timestamp = Math.floor(Date.now() / 1000);
+    const signature = cloudinary.utils.api_sign_request(
+      { folder, timestamp },
+      this.cloudinaryCredentials.apiSecret,
+    );
+
+    // La clave API es pública en Cloudinary; el secreto nunca sale del backend.
+    return {
+      cloudName: this.cloudinaryCredentials.cloudName,
+      apiKey: this.cloudinaryCredentials.apiKey,
+      folder,
+      timestamp,
+      signature,
+      resourceType,
+    };
   }
 
   private async saveLocally(file: UploadedImage, folder: string) {

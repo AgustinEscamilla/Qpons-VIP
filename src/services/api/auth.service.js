@@ -1,5 +1,5 @@
-import { Platform } from 'react-native';
-import { apiGet, apiPatch, apiPost, apiUpload } from './client.js';
+import { apiGet, apiPatch, apiPost } from './client.js';
+import { mediaApi } from './media.service.js';
 
 // Servicios de autenticación para que la navegación dependa del rol real.
 export const authApi = {
@@ -10,19 +10,8 @@ export const authApi = {
   me: (token) => apiGet('/auth/me', token),
   updateProfile: (token, payload) => apiPatch('/auth/profile', payload, token),
   uploadProfilePhoto: async (token, asset) => {
-    const formData = new FormData();
-    const fileName = asset.fileName || asset.uri?.split('/').pop() || 'profile.jpg';
-    if (Platform.OS === 'web') {
-      const file = asset.file || await (await fetch(asset.uri)).blob();
-      formData.append('image', file, fileName);
-    } else {
-      formData.append('image', {
-        uri: asset.uri,
-        name: fileName,
-        type: asset.mimeType || 'image/jpeg',
-      });
-    }
-    return apiUpload('/auth/profile/photo', formData, token);
+    const imageUrl = await mediaApi.uploadAsset(asset, 'image', token);
+    return apiPost('/auth/profile/photo-url', { imageUrl }, token);
   },
   businessProfile: (token) => apiGet('/business/me', token),
 };

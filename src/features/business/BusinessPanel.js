@@ -23,6 +23,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
   const [layoutDraft, setLayoutDraft] = React.useState(null);
   const [savingLayout, setSavingLayout] = React.useState(false);
   const [uploadingProfileImage, setUploadingProfileImage] = React.useState(false);
+  const [uploadingProfileVideo, setUploadingProfileVideo] = React.useState(false);
   const [layoutFeedback, setLayoutFeedback] = React.useState('');
   const blockLayoutRef = React.useRef({});
   const previewCanvasLayoutsRef = React.useRef({});
@@ -209,6 +210,23 @@ export function BusinessPanel({ session, onBack, onLogout }) {
           setUploadingProfileImage(false);
         }
       };
+      const chooseProfileVideo = async () => {
+        if (uploadingProfileVideo) return;
+        setUploadingProfileVideo(true);
+        setLayoutFeedback('');
+        try {
+          const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['videos'] });
+          const asset = result.assets?.[0];
+          if (result.canceled || !asset) return;
+          const videoUrl = await businessApi.uploadProfileVideo(asset, session.accessToken);
+          updateLayoutContent('videoUrl', videoUrl);
+          setLayoutFeedback('Video cargado. Guarda el contenido para publicarlo.');
+        } catch (uploadError) {
+          setLayoutFeedback(uploadError.message || 'No se pudo cargar el video.');
+        } finally {
+          setUploadingProfileVideo(false);
+        }
+      };
       const moveBlock = (index, direction) => setLayoutDraft((current) => {
         const next = [...(current || savedLayout).blocks];
         const target = index + direction;
@@ -343,7 +361,9 @@ export function BusinessPanel({ session, onBack, onLogout }) {
               </View>
               <Field label="Descripción accesible de la imagen" value={currentLayout.content.imageAlt} onChangeText={(value) => updateLayoutContent('imageAlt', value)} placeholder="Platillo especial de la casa" maxLength={120} />
               <Field label="Título del video" value={currentLayout.content.videoTitle} onChangeText={(value) => updateLayoutContent('videoTitle', value)} placeholder="Conoce nuestro negocio" maxLength={100} />
-              <Field label="Enlace del video" value={currentLayout.content.videoUrl} onChangeText={(value) => updateLayoutContent('videoUrl', value)} placeholder="https://youtube.com/... o https://tiktok.com/..." keyboardType="url" autoCapitalize="none" maxLength={500} />              <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 5 }}>Puedes subir un archivo o pegar un enlace de YouTube, TikTok u otra plataforma. Guarda el contenido después de subirlo.</Text>
+              <Field label="Enlace del video" value={currentLayout.content.videoUrl} onChangeText={(value) => updateLayoutContent('videoUrl', value)} placeholder="https://youtube.com/... o https://tiktok.com/..." keyboardType="url" autoCapitalize="none" maxLength={500} />
+              <ProfileEditorButton label={uploadingProfileVideo ? 'Subiendo video…' : 'Subir video desde el dispositivo'} active={false} disabled={uploadingProfileVideo} onPress={chooseProfileVideo} />
+              <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 5 }}>Puedes subir un archivo o pegar un enlace de YouTube, TikTok u otra plataforma. Guarda el contenido después de subirlo.</Text>
               <Field label="Servicios y beneficios (uno por línea, máximo 6)" value={currentLayout.content.highlights} onChangeText={(value) => updateLayoutContent('highlights', value)} placeholder={'Terraza al aire libre\nEstacionamiento gratuito\nReservaciones por WhatsApp'} maxLength={600} multiline />
               <Label style={{ fontSize: 14, marginTop: 17, marginBottom: 7 }}>Bloques que quieres mostrar</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{['carousel', 'text', 'image', 'videos', 'highlights'].map((id) => {
@@ -351,7 +371,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
                 const definition = PUBLIC_PROFILE_BLOCKS.find((item) => item.id === id);
                 return <ProfileEditorButton key={id} label={`${block?.visible ? '✓' : '+'} ${definition?.label}`} active={Boolean(block?.visible)} onPress={() => setLayoutDraft({ ...currentLayout, blocks: currentLayout.blocks.map((item) => item.id === id ? { ...item, visible: !item.visible } : item) })} />;
               })}</View>
-              <Pressable accessibilityRole="button" disabled={savingLayout || uploadingProfileImage} onPress={saveLayout} style={{ backgroundColor: C.navy, borderRadius: 24, paddingVertical: 14, alignItems: 'center', marginTop: 12, opacity: savingLayout || uploadingProfileImage ? 0.65 : 1 }}><Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>{uploadingProfileImage ? 'Subiendo imagen…' : savingLayout ? 'Guardando…' : 'Guardar contenido'}</Text></Pressable>
+              <Pressable accessibilityRole="button" disabled={savingLayout || uploadingProfileImage || uploadingProfileVideo} onPress={saveLayout} style={{ backgroundColor: C.navy, borderRadius: 24, paddingVertical: 14, alignItems: 'center', marginTop: 12, opacity: savingLayout || uploadingProfileImage || uploadingProfileVideo ? 0.65 : 1 }}><Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>{uploadingProfileImage ? 'Subiendo imagen…' : uploadingProfileVideo ? 'Subiendo video…' : savingLayout ? 'Guardando…' : 'Guardar contenido'}</Text></Pressable>
               {layoutFeedback ? <Text accessibilityLiveRegion="polite" style={{ color: layoutFeedback.toLowerCase().includes('no se pudo') ? C.pink : C.green, fontSize: 11, marginTop: 8 }}>{layoutFeedback}</Text> : null}
             </Card>
             <Card style={{ padding: 14 }}>
