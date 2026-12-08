@@ -1,4 +1,4 @@
-import { apiGet, apiPatch, apiPost, apiUpload } from './client.js';
+import { apiDelete, apiGet, apiPatch, apiPost, apiUpload } from './client.js';
 
 // Consultas privadas del negocio; siempre requieren el token JWT de la sesión.
 export const businessApi = {
@@ -10,6 +10,10 @@ export const businessApi = {
   savePublicProfileLayout: (payload, token) => apiPatch('/business/company/public-profile-layout', payload, token),
   createStore: (payload, token) => apiPost('/business/stores', payload, token),
   updateStore: (storeId, payload, token) => apiPatch(`/business/stores/${storeId}`, payload, token),
+  deleteStore: (storeId, token) => apiDelete(`/business/stores/${storeId}`, token),
+  createAnnouncement: (payload, token) => apiPost('/business/announcements', payload, token),
+  updateAnnouncement: (announcementId, payload, token) => apiPatch(`/business/announcements/${announcementId}`, payload, token),
+  deleteAnnouncement: (announcementId, token) => apiDelete(`/business/announcements/${announcementId}`, token),
   createServiceHour: (payload, token) => apiPost('/business/service-hours', payload, token),
   saveWeeklySchedule: (payload, token) => apiPost('/business/service-hours/weekly', payload, token),
   createCoupon: (payload, token) => apiPost('/business/coupons', payload, token),

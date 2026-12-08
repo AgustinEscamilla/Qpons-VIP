@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Card, Field, Label } from '../../shared/components/UI.js';
+import { ConfirmationDialog } from '../../shared/components/ConfirmationDialog.js';
 import { catalogApi } from '../../services/api/catalog.service';
 import { colors as C } from '../../shared/theme/colors.js';
 import BusinessLocationPicker from '../location/BusinessLocationPicker';
@@ -9,12 +10,16 @@ import { OptionChip, Feedback, useSubmit } from './BusinessFormHelpers.js';
 
 // Administra las sucursales y sus direcciones, ciudades y coordenadas.
 // Formulario para registrar una sucursal y asociarla a una ciudad disponible.
-export function StoreManagement({ stores, onCreate, onUpdate }) {
+export function StoreManagement({ stores, onCreate, onUpdate, onDelete }) {
   const emptyStoreForm = { name: '', address: '', phone: '', description: '', cityId: null, latitude: '', longitude: '' };
   const [form, setForm] = React.useState(emptyStoreForm);
   const [editingStoreId, setEditingStoreId] = React.useState(null);
   const [cities, setCities] = React.useState([]);
   const [cityError, setCityError] = React.useState('');
+  const [deleteTarget, setDeleteTarget] = React.useState(null);
+  const [deletingStoreId, setDeletingStoreId] = React.useState(null);
+  const [deleteFeedback, setDeleteFeedback] = React.useState('');
+  const [deleteFeedbackError, setDeleteFeedbackError] = React.useState(false);
   const { saving, feedback, submit } = useSubmit(
     (payload) => editingStoreId ? onUpdate(editingStoreId, payload) : onCreate(payload),
     () => { setForm(emptyStoreForm); setEditingStoreId(null); },
@@ -48,6 +53,24 @@ export function StoreManagement({ stores, onCreate, onUpdate }) {
     setForm(emptyStoreForm);
   }
 
+  async function confirmStoreDelete() {
+    if (!deleteTarget || deletingStoreId) return;
+    setDeletingStoreId(deleteTarget.id);
+    setDeleteFeedback('');
+    try {
+      await onDelete(deleteTarget.id);
+      if (editingStoreId === deleteTarget.id) cancelStoreEdit();
+      setDeleteFeedback(`La sucursal “${deleteTarget.name}” se eliminó correctamente.`);
+      setDeleteFeedbackError(false);
+      setDeleteTarget(null);
+    } catch (deleteError) {
+      setDeleteFeedback(deleteError.message || 'No se pudo eliminar la sucursal.');
+      setDeleteFeedbackError(true);
+    } finally {
+      setDeletingStoreId(null);
+    }
+  }
+
   return (
     <View>
       <Card>
@@ -76,6 +99,7 @@ export function StoreManagement({ stores, onCreate, onUpdate }) {
         <Button onPress={saveStore}>{saving ? 'Guardando sucursal…' : editingStoreId ? 'Guardar cambios de sucursal' : 'Guardar sucursal'}</Button>
       </Card>
       <Label style={{ fontSize: 16, marginBottom: 8 }}>Tus sucursales ({stores.length})</Label>
+      {deleteFeedback ? <Card style={{ backgroundColor: deleteFeedbackError ? '#FFF7F8' : '#EAF8F2' }}><Text accessibilityLiveRegion="polite" style={{ color: deleteFeedbackError ? C.pink : C.green, fontSize: 11, fontWeight: '700' }}>{deleteFeedback}</Text></Card> : null}
       {!stores.length ? <Card><Text style={{ color: C.muted, fontSize: 12 }}>Todavía no tienes sucursales. Usa el formulario para registrar la primera.</Text></Card> : stores.map((store) => (
         <Card key={store.id} style={{ padding: 15 }}>
           <Label style={{ fontSize: 15 }}>{store.name}</Label>
@@ -83,8 +107,17 @@ export function StoreManagement({ stores, onCreate, onUpdate }) {
           <Text style={{ color: C.muted, fontSize: 12, marginTop: 5 }}>{store.address || 'Dirección pendiente'}{store.cityId?.[0]?.name ? ` · ${store.cityId[0].name}` : ''}</Text>
           {store.latitude && store.longitude ? <Text style={{ color: C.green, fontSize: 10, marginTop: 4 }}>Ubicación guardada en el mapa · {Number(store.latitude).toFixed(5)}, {Number(store.longitude).toFixed(5)}</Text> : <Text style={{ color: C.muted, fontSize: 10, marginTop: 4 }}>Ubicación exacta pendiente</Text>}
           {store.phone ? <Text style={{ color: C.muted, fontSize: 11, marginTop: 4 }}>Teléfono: {store.phone}</Text> : null}
+          <Pressable onPress={() => { setDeleteFeedback(''); setDeleteTarget(store); }} accessibilityRole="button" accessibilityLabel={`Eliminar sucursal ${store.name}`} style={{ alignSelf: 'flex-start', paddingVertical: 9, paddingHorizontal: 12, borderRadius: 18, backgroundColor: '#FFF0F3', marginTop: 5 }}><Text style={{ color: C.pink, fontSize: 11, fontWeight: '800' }}>Eliminar</Text></Pressable>
         </Card>
       ))}
+      <ConfirmationDialog
+        visible={Boolean(deleteTarget)}
+        title="¿Estás seguro de que deseas eliminar esta sucursal?"
+        message="Esta acción eliminará la sucursal seleccionada y su información asociada. Se eliminarán también sus promociones, canjes y horarios."
+        busy={Boolean(deletingStoreId)}
+        onCancel={() => { if (!deletingStoreId) setDeleteTarget(null); }}
+        onConfirm={confirmStoreDelete}
+      />
     </View>
   );
 }

@@ -72,6 +72,9 @@ export function BusinessProfileView({ store, stores = [], coupons = [], serviceH
   const storeCoupons = coupons.filter((item) => Number(item.storeId?.id ?? item.storeId) === storeId);
   const customerCoupons = previewOnly ? storeCoupons : storeCoupons.filter((coupon) => !isCouponExpired(coupon));
   const sales = layout.sales || { title: 'Promociones VIP', description: '', buttonLabel: 'Obtener cupón VIP', featuredCouponId: null };
+  const announcements = (company.announcements || []).filter((announcement) => announcement.status === 'published'
+    && String(announcement.publishDate || '').slice(0, 10) <= todayLocalDate()
+    && (!announcement.expiresAt || String(announcement.expiresAt).slice(0, 10) >= todayLocalDate()));
   const orderedCoupons = [...customerCoupons].sort((first, second) => {
     if (Number(first.id) === Number(sales.featuredCouponId)) return -1;
     if (Number(second.id) === Number(sales.featuredCouponId)) return 1;
@@ -151,6 +154,17 @@ export function BusinessProfileView({ store, stores = [], coupons = [], serviceH
         </View>;
       }) : <EmptyBlock text={previewOnly ? 'Tus promociones vigentes aparecerán aquí cuando las publiques.' : 'Este negocio no tiene promociones vigentes por ahora.'} palette={palette} />}
     </View>,
+    announcements: () => announcements.length ? <SectionCard palette={palette}>
+      <Text style={{ color: palette.ink, fontSize: 17, fontWeight: '800', marginBottom: 10 }}>Avisos del negocio</Text>
+      {announcements.map((announcement) => <View key={announcement.id} style={{ backgroundColor: palette.surface, borderColor: palette.border, borderWidth: 1, borderRadius: 15, overflow: 'hidden', marginBottom: 9 }}>
+        {announcement.imageUrl ? <Image source={{ uri: getMediaUrl(announcement.imageUrl) }} resizeMode="cover" accessibilityLabel={`Imagen del aviso: ${announcement.title}`} style={{ width: '100%', height: desktop ? 180 : 145, backgroundColor: palette.soft }} /> : null}
+        <View style={{ padding: 13 }}>
+          <Text style={{ color: palette.ink, fontSize: 14, fontWeight: '800' }}>{announcement.title}</Text>
+          <Text style={{ color: palette.muted, fontSize: 10, marginTop: 5 }}>Publicado {new Date(`${String(announcement.publishDate).slice(0, 10)}T12:00:00`).toLocaleDateString('es-MX')}</Text>
+          <Text style={{ color: palette.ink, fontSize: 11, lineHeight: 17, marginTop: 8 }}>{announcement.content}</Text>
+        </View>
+      </View>)}
+    </SectionCard> : previewOnly ? <EmptyBlock text="Los avisos publicados por el negocio aparecerán aquí." palette={palette} /> : null,
     text: () => content.text ? <SectionCard palette={palette}><Text style={{ color: palette.accent, fontSize: 10, fontWeight: '800', marginBottom: 6 }}>UNA NOTA DEL NEGOCIO</Text><Text style={{ color: palette.ink, fontSize: 14, lineHeight: 22 }}>{content.text}</Text></SectionCard> : previewOnly ? <EmptyBlock text="Escribe un mensaje para presentar tu negocio, anunciar una temporada o invitar a tus clientes." palette={palette} /> : null,
     image: () => content.imageUrl ? <Image source={{ uri: getMediaUrl(content.imageUrl) }} resizeMode="cover" accessibilityLabel={content.imageAlt || 'Imagen promocional del negocio'} style={{ width: '100%', height: desktop ? 300 : 210, borderRadius: 19, backgroundColor: palette.soft }} /> : previewOnly ? <EmptyBlock text="Sube una imagen promocional desde Contenido de bloques." palette={palette} /> : null,
     gallery: () => images.length > 1 ? <SectionCard palette={palette}><Text style={{ color: palette.ink, fontSize: 16, fontWeight: '800', marginBottom: 9 }}>Galería de fotos</Text><ScrollView horizontal showsHorizontalScrollIndicator={false}>{images.slice(1).map((image, index) => <Image key={`${image.uri}-${index}`} source={{ uri: image.uri }} resizeMode="cover" accessibilityLabel={`Foto ${index + 2} de ${store.name}`} style={{ width: 190, height: 125, borderRadius: 14, marginRight: 9, backgroundColor: palette.soft }} />)}</ScrollView></SectionCard> : previewOnly ? <EmptyBlock text="Agrega fotos para mostrar una galería en tu perfil." palette={palette} /> : null,

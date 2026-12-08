@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, Get, Param, ParseIntPipe, Patch, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
+import { BadRequestException, Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, UploadedFile, UseGuards, UseInterceptors } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { memoryStorage } from 'multer';
 import { UserRole } from '../database/entities/index.js';
@@ -9,7 +9,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { BusinessService } from './business.service.js';
 import { MediaStorageService } from '../storage/media-storage.service.js';
-import type { CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, RedeemCouponInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
+import type { BusinessAnnouncementInput, CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, RedeemCouponInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
 
 // Punto de entrada protegido para el futuro panel privado de negocios.
 @Controller('business')
@@ -70,6 +70,29 @@ export class BusinessController {
   @Patch('stores/:storeId')
   updateStore(@CurrentUser() user: AuthenticatedUser, @Param('storeId', ParseIntPipe) storeId: number, @Body() input: UpdateStoreInput) {
     return this.businessService.updateStore(user, storeId, input);
+  }
+
+  @Delete('stores/:storeId')
+  deleteStore(@CurrentUser() user: AuthenticatedUser, @Param('storeId', ParseIntPipe) storeId: number) {
+    return this.businessService.deleteStore(user, storeId);
+  }
+
+  @Post('announcements')
+  @Roles(UserRole.BUSINESS)
+  createAnnouncement(@CurrentUser() user: AuthenticatedUser, @Body() input: BusinessAnnouncementInput) {
+    return this.businessService.createAnnouncement(user, input);
+  }
+
+  @Patch('announcements/:announcementId')
+  @Roles(UserRole.BUSINESS)
+  updateAnnouncement(@CurrentUser() user: AuthenticatedUser, @Param('announcementId', ParseIntPipe) announcementId: number, @Body() input: BusinessAnnouncementInput) {
+    return this.businessService.updateAnnouncement(user, announcementId, input);
+  }
+
+  @Delete('announcements/:announcementId')
+  @Roles(UserRole.BUSINESS)
+  deleteAnnouncement(@CurrentUser() user: AuthenticatedUser, @Param('announcementId', ParseIntPipe) announcementId: number) {
+    return this.businessService.deleteAnnouncement(user, announcementId);
   }
 
   @Post('service-hours')

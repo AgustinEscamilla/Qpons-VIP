@@ -42,6 +42,19 @@ export async function apiPatch(path, payload, token) {
   return body;
 }
 
+export async function apiDelete(path, token) {
+  const response = await fetch(`${API_BASE_URL}${path}`, {
+    method: 'DELETE',
+    headers: token ? { Authorization: `Bearer ${token}` } : {},
+  });
+  const body = await response.json().catch(() => null);
+  if (!response.ok) {
+    const message = Array.isArray(body?.message) ? body.message.join(', ') : body?.message;
+    throw new Error(message || `La API respondió con ${response.status}`);
+  }
+  return body;
+}
+
 // Sube archivos multipart sin fijar Content-Type para que el runtime añada su boundary.
 export async function apiUpload(path, formData, token) {
   let response;

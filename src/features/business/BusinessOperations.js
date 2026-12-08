@@ -4,3 +4,4 @@ export { StoreManagement } from './StoreManagement.js';
 export { HoursManagement, LegacyHoursManagement } from './ServiceHoursManagement.js';
 export { CouponManagement } from './CouponManagement.js';
 export { AlertsManagement } from './AlertsManagement.js';
+export { BusinessAnnouncementsManagement } from './BusinessAnnouncementsManagement.js';

@@ -8,6 +8,7 @@ export { ServiceHour } from './service-hour.entity.js';
 export { Coupon } from './coupon.entity.js';
 export { CouponRedemption } from './coupon-redemption.entity.js';
 export { Alert } from './alert.entity.js';
+export { BusinessAnnouncement } from './business-announcement.entity.js';
 export { StoreConfig } from './store-config.entity.js';
 export { User, UserRole } from './user.entity.js';
 
@@ -20,7 +21,8 @@ import { ServiceHour } from './service-hour.entity.js';
 import { Coupon } from './coupon.entity.js';
 import { CouponRedemption } from './coupon-redemption.entity.js';
 import { Alert } from './alert.entity.js';
+import { BusinessAnnouncement } from './business-announcement.entity.js';
 import { StoreConfig } from './store-config.entity.js';
 import { User } from './user.entity.js';
 
-export const databaseEntities = [Category, Subcategory, City, Company, Store, ServiceHour, Coupon, CouponRedemption, Alert, StoreConfig, User];
+export const databaseEntities = [Category, Subcategory, City, Company, Store, ServiceHour, Coupon, CouponRedemption, Alert, BusinessAnnouncement, StoreConfig, User];

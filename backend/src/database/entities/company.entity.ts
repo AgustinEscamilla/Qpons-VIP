@@ -6,6 +6,7 @@ import { Category } from './category.entity.js';
 import { Subcategory } from './subcategory.entity.js';
 import { ServiceHour } from './service-hour.entity.js';
 import { User } from './user.entity.js';
+import { BusinessAnnouncement } from './business-announcement.entity.js';
 
 // Perfil comercial de una empresa; agrupa sus sucursales y preferencias publicas.
 @Entity('companies')
@@ -68,4 +69,7 @@ export class Company {
 
   @OneToMany(() => User, (user) => user.companyId)
   users!: Relation<User[]>;
+
+  @OneToMany(() => BusinessAnnouncement, (announcement) => announcement.company)
+  announcements!: Relation<BusinessAnnouncement[]>;
 }

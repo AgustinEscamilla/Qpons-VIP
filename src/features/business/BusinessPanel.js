@@ -4,7 +4,7 @@ import * as ImagePicker from 'expo-image-picker';
 import { Button, Card, Field, Header, Label } from '../../shared/components/UI.js';
 import { CompanyForm } from './CompanyForm.js';
 import { BusinessProfileView } from './BusinessProfileView.js';
-import { AlertsManagement, CouponManagement, HoursManagement, StoreManagement } from './BusinessOperations.js';
+import { AlertsManagement, BusinessAnnouncementsManagement, CouponManagement, HoursManagement, StoreManagement } from './BusinessOperations.js';
 import { businessApi } from '../../services/api/business.service';
 import { getMediaUrl } from '../../services/api/client.js';
 import { createDefaultPublicProfileLayout, normalizePublicProfileLayout, PUBLIC_PROFILE_BLOCKS, PUBLIC_PROFILE_THEMES } from './publicProfileLayout.js';
@@ -19,7 +19,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
   const [activeSection, setActiveSection] = React.useState(isAdmin ? 'approvals' : 'summary');
   const [profileEditor, setProfileEditor] = React.useState('preview');
   const [previewMode, setPreviewMode] = React.useState(Platform.OS === 'web' ? 'desktop' : 'mobile');
-  const [data, setData] = React.useState({ company: null, stores: [], coupons: [], serviceHours: [], alerts: [] });
+  const [data, setData] = React.useState({ company: null, stores: [], coupons: [], serviceHours: [], alerts: [], announcements: [] });
   const [layoutDraft, setLayoutDraft] = React.useState(null);
   const [savingLayout, setSavingLayout] = React.useState(false);
   const [uploadingProfileImage, setUploadingProfileImage] = React.useState(false);
@@ -28,9 +28,9 @@ export function BusinessPanel({ session, onBack, onLogout }) {
   const previewCanvasLayoutsRef = React.useRef({});
   const [selectedPreviewBlock, setSelectedPreviewBlock] = React.useState('hero');
   const [showBlockPicker, setShowBlockPicker] = React.useState(false);
-  const [loading, setLoading] = React.useState(!isAdmin);
   const [draggingBlockId, setDraggingBlockId] = React.useState(null);
   const [dropPreviewTarget, setDropPreviewTarget] = React.useState(null);
+  const [loading, setLoading] = React.useState(!isAdmin);
   const [error, setError] = React.useState(null);
   const selectedSection = availableSections.find((section) => section.key === activeSection) ?? availableSections[0];
   const companyLinked = Boolean(session.user.companyId || data.company);
@@ -46,6 +46,12 @@ export function BusinessPanel({ session, onBack, onLogout }) {
     } finally {
       setLoading(false);
     }
+  }, [session.accessToken]);
+
+  const refreshOverview = React.useCallback(async () => {
+    const result = await businessApi.overview(session.accessToken);
+    setData(result);
+    setError(null);
   }, [session.accessToken]);
 
   const createCompany = React.useCallback(async (payload) => {
@@ -71,6 +77,26 @@ export function BusinessPanel({ session, onBack, onLogout }) {
     await loadOverview();
   }, [loadOverview, session.accessToken]);
 
+  const deleteStore = React.useCallback(async (storeId) => {
+    await businessApi.deleteStore(storeId, session.accessToken);
+    await refreshOverview();
+  }, [refreshOverview, session.accessToken]);
+
+  const createAnnouncement = React.useCallback(async (payload) => {
+    await businessApi.createAnnouncement(payload, session.accessToken);
+    await refreshOverview();
+  }, [refreshOverview, session.accessToken]);
+
+  const updateAnnouncement = React.useCallback(async (announcementId, payload) => {
+    await businessApi.updateAnnouncement(announcementId, payload, session.accessToken);
+    await refreshOverview();
+  }, [refreshOverview, session.accessToken]);
+
+  const deleteAnnouncement = React.useCallback(async (announcementId) => {
+    await businessApi.deleteAnnouncement(announcementId, session.accessToken);
+    await refreshOverview();
+  }, [refreshOverview, session.accessToken]);
+
   const saveWeeklySchedule = React.useCallback(async (payload) => {
     await businessApi.saveWeeklySchedule(payload, session.accessToken);
     await loadOverview();
@@ -89,6 +115,8 @@ export function BusinessPanel({ session, onBack, onLogout }) {
   const uploadCouponImage = React.useCallback((asset) => {
     return businessApi.uploadCouponImage(asset, session.accessToken);
   }, [session.accessToken]);
+
+  const uploadAnnouncementImage = React.useCallback((asset) => businessApi.uploadCouponImage(asset, session.accessToken), [session.accessToken]);
 
   React.useEffect(() => {
     let active = true;
@@ -241,6 +269,14 @@ export function BusinessPanel({ session, onBack, onLogout }) {
         setSelectedPreviewBlock(sourceId);
         setDropPreviewTarget(null);
       };
+      const toggleProfileBlock = (blockId) => {
+        const block = currentLayout.blocks.find((item) => item.id === blockId);
+        if (!block || block.id === 'hero') return;
+        const nextVisible = !block.visible;
+        setLayoutDraft({ ...currentLayout, blocks: currentLayout.blocks.map((item) => item.id === blockId ? { ...item, visible: nextVisible } : item) });
+        if (nextVisible) setSelectedPreviewBlock(blockId);
+        else if (selectedPreviewBlock === blockId) setSelectedPreviewBlock(currentLayout.blocks.find((item) => item.id !== blockId && item.visible)?.id || 'hero');
+      };
       const replaceSelectedBlock = (replacementId) => {
         const next = [...currentLayout.blocks];
         const selectedIndex = next.findIndex((block) => block.id === selectedPreviewBlock);
@@ -255,11 +291,10 @@ export function BusinessPanel({ session, onBack, onLogout }) {
         setShowBlockPicker(false);
       };
       const selectedBlockDefinition = PUBLIC_PROFILE_BLOCKS.find((block) => block.id === selectedPreviewBlock);
-      const editSectionByBlock = { hero: 'stores', contact: 'company', location: 'stores', carousel: 'coupons', promotions: 'coupons', text: 'content', image: 'content', gallery: 'coupons', videos: 'content', highlights: 'content', hours: 'hours', branches: 'stores', terms: 'coupons' };
+      const editSectionByBlock = { hero: 'stores', contact: 'company', location: 'stores', carousel: 'coupons', promotions: 'coupons', announcements: 'alerts', text: 'content', image: 'content', gallery: 'coupons', videos: 'content', highlights: 'content', hours: 'hours', branches: 'stores', terms: 'coupons' };
       const editor = profileEditors.find(([key]) => key === profileEditor)?.[1] || 'Vista previa';
       return <>
         <Card style={{ padding: 16, backgroundColor: '#F9FAFF' }}><Label style={{ fontSize: 16 }}>Así verán tu negocio los clientes</Label><Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>Puedes cambiar entre celular y computadora. Usa las opciones de abajo para editar cada parte de esta ficha.</Text></Card>
-
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>{profileEditors.map(([key, label]) => <ProfileEditorButton key={key} label={label} active={profileEditor === key} onPress={() => setProfileEditor(key)} />)}</View>
         {profileEditor === 'preview' ? <>
           <View style={{ flexDirection: 'row', justifyContent: 'center', marginBottom: 10 }}><ProfileEditorButton label="Vista celular" active={previewMode === 'mobile'} onPress={() => setPreviewMode('mobile')} /><ProfileEditorButton label="Vista computadora" active={previewMode === 'desktop'} onPress={() => setPreviewMode('desktop')} /></View>
@@ -267,7 +302,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
         </> : <>
           <Pressable onPress={() => setProfileEditor('preview')} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 8, marginBottom: 5 }}><Text style={{ color: C.pink, fontSize: 11, fontWeight: '700' }}>‹ Regresar a vista previa</Text></Pressable>
           {profileEditor === 'company' ? data.company ? <CompanyForm initialCompany={data.company} onSubmit={updateCompany} /> : <CompanyForm onSubmit={createCompany} /> : null}
-          {profileEditor === 'stores' ? data.company ? <StoreManagement stores={data.stores} onCreate={createStore} onUpdate={updateStore} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa antes de administrar sucursales." onBackToGuide={() => setProfileEditor('company')} /> : null}
+          {profileEditor === 'stores' ? data.company ? <StoreManagement stores={data.stores} onCreate={createStore} onUpdate={updateStore} onDelete={deleteStore} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa antes de administrar sucursales." onBackToGuide={() => setProfileEditor('company')} /> : null}
           {profileEditor === 'coupons' ? data.company ? <CouponManagement stores={data.stores} coupons={data.coupons} onCreate={createCoupon} onUpdate={updateCoupon} onUploadImage={uploadCouponImage} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa antes de publicar promociones y contenido." onBackToGuide={() => setProfileEditor('company')} /> : null}
           {profileEditor === 'hours' ? data.company ? <HoursManagement stores={data.stores} hours={data.serviceHours} onSave={saveWeeklySchedule} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa antes de configurar horarios." onBackToGuide={() => setProfileEditor('company')} /> : null}
           {profileEditor === 'sales' ? <>
@@ -308,8 +343,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
               </View>
               <Field label="Descripción accesible de la imagen" value={currentLayout.content.imageAlt} onChangeText={(value) => updateLayoutContent('imageAlt', value)} placeholder="Platillo especial de la casa" maxLength={120} />
               <Field label="Título del video" value={currentLayout.content.videoTitle} onChangeText={(value) => updateLayoutContent('videoTitle', value)} placeholder="Conoce nuestro negocio" maxLength={100} />
-              <Field label="Enlace del video" value={currentLayout.content.videoUrl} onChangeText={(value) => updateLayoutContent('videoUrl', value)} placeholder="https://youtube.com/... o https://tiktok.com/..." keyboardType="url" autoCapitalize="none" maxLength={500} />
-              <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 5 }}>El cliente podrá abrir el video en YouTube, TikTok u otra plataforma. También puedes agregar enlaces en cada cupón.</Text>
+              <Field label="Enlace del video" value={currentLayout.content.videoUrl} onChangeText={(value) => updateLayoutContent('videoUrl', value)} placeholder="https://youtube.com/... o https://tiktok.com/..." keyboardType="url" autoCapitalize="none" maxLength={500} />              <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 5 }}>Puedes subir un archivo o pegar un enlace de YouTube, TikTok u otra plataforma. Guarda el contenido después de subirlo.</Text>
               <Field label="Servicios y beneficios (uno por línea, máximo 6)" value={currentLayout.content.highlights} onChangeText={(value) => updateLayoutContent('highlights', value)} placeholder={'Terraza al aire libre\nEstacionamiento gratuito\nReservaciones por WhatsApp'} maxLength={600} multiline />
               <Label style={{ fontSize: 14, marginTop: 17, marginBottom: 7 }}>Bloques que quieres mostrar</Label>
               <View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{['carousel', 'text', 'image', 'videos', 'highlights'].map((id) => {
@@ -347,7 +381,8 @@ export function BusinessPanel({ session, onBack, onLogout }) {
                     <View style={{ flex: 1, minWidth: 100, marginRight: 4 }}><Text style={{ color: C.navy, fontSize: 11, fontWeight: '700' }}>{definition?.label}</Text><Text numberOfLines={2} style={{ color: C.muted, fontSize: 9, lineHeight: 13, marginTop: 3 }}>{definition?.description}</Text></View>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Subir ${definition?.label}`} disabled={index === 0} onPress={() => moveBlock(index, -1)} style={{ padding: 7, opacity: index === 0 ? 0.35 : 1 }}><Text style={{ color: C.navy, fontSize: 16 }}>↑</Text></Pressable>
                     <Pressable accessibilityRole="button" accessibilityLabel={`Bajar ${definition?.label}`} disabled={index === currentLayout.blocks.length - 1} onPress={() => moveBlock(index, 1)} style={{ padding: 7, opacity: index === currentLayout.blocks.length - 1 ? 0.35 : 1 }}><Text style={{ color: C.navy, fontSize: 16 }}>↓</Text></Pressable>
-                    <Pressable accessibilityRole="switch" accessibilityState={{ checked: block.visible, disabled: block.id === 'hero' }} disabled={block.id === 'hero'} onPress={() => setLayoutDraft({ ...currentLayout, blocks: currentLayout.blocks.map((item) => item.id === block.id ? { ...item, visible: !item.visible } : item) })} style={{ minWidth: 54, alignItems: 'center', backgroundColor: block.visible ? C.navy : '#E5E9F1', borderRadius: 16, paddingHorizontal: 8, paddingVertical: 7, opacity: block.id === 'hero' ? 0.7 : 1 }}><Text style={{ color: block.visible ? C.white : C.navy, fontSize: 8, fontWeight: '800' }}>{block.visible ? 'VISIBLE' : 'OCULTO'}</Text></Pressable>
+                    <Pressable accessibilityRole="switch" accessibilityState={{ checked: block.visible, disabled: block.id === 'hero' }} disabled={block.id === 'hero'} onPress={() => toggleProfileBlock(block.id)} style={{ minWidth: 54, alignItems: 'center', backgroundColor: block.visible ? C.navy : '#E5E9F1', borderRadius: 16, paddingHorizontal: 8, paddingVertical: 7, opacity: block.id === 'hero' ? 0.7 : 1 }}><Text style={{ color: block.visible ? C.white : C.navy, fontSize: 8, fontWeight: '800' }}>{block.visible ? 'VISIBLE' : 'OCULTO'}</Text></Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={block.visible ? `Eliminar bloque ${definition?.label}` : `Restaurar bloque ${definition?.label}`} disabled={block.id === 'hero'} onPress={() => toggleProfileBlock(block.id)} style={{ paddingVertical: 7, paddingHorizontal: 8, marginLeft: 4, borderRadius: 14, backgroundColor: block.visible ? '#FFF0F3' : '#EAF8F2', opacity: block.id === 'hero' ? 0.55 : 1 }}><Text style={{ color: block.visible ? C.pink : C.green, fontSize: 8, fontWeight: '800' }}>{block.id === 'hero' ? 'FIJO' : block.visible ? 'Eliminar' : 'Restaurar'}</Text></Pressable>
                   </View>;
                   return Platform.OS === 'web' ? React.createElement('div', {
                     key: block.id,
@@ -389,7 +424,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
                   <Label style={{ fontSize: 15 }}>Bloque seleccionado: {selectedBlockDefinition.label}</Label>
                   <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>{selectedBlockDefinition.description}</Text>
                   <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
-                    <ProfileEditorButton label="Modificar este bloque" active={false} onPress={() => { setShowBlockPicker(false); setProfileEditor(editSectionByBlock[selectedPreviewBlock] || 'company'); }} />
+                    <ProfileEditorButton label="Modificar este bloque" active={false} onPress={() => { setShowBlockPicker(false); const section = editSectionByBlock[selectedPreviewBlock] || 'company'; if (section === 'alerts') { setActiveSection('alerts'); return; } setProfileEditor(section); }} />
                     <ProfileEditorButton label={showBlockPicker ? 'Cancelar cambio' : 'Cambiar bloque'} active={showBlockPicker} onPress={() => setShowBlockPicker((open) => !open)} />
                   </View>
                   {showBlockPicker ? <><Text style={{ color: C.muted, fontSize: 10, marginBottom: 7 }}>Elige qué sección ocupará esta posición. El bloque actual intercambiará su lugar y visibilidad.</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{PUBLIC_PROFILE_BLOCKS.filter((block) => block.id !== selectedPreviewBlock).map((block) => <ProfileEditorButton key={block.id} label={block.label} active={false} onPress={() => replaceSelectedBlock(block.id)} />)}</View></> : null}
@@ -401,9 +436,12 @@ export function BusinessPanel({ session, onBack, onLogout }) {
         </>}
       </>;
     }
-    if (activeSection === 'stores') return data.company ? <StoreManagement stores={data.stores} onCreate={createStore} onUpdate={updateStore} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa desde la pestaña Empresa para poder guardar sucursales propias." onBackToGuide={() => setActiveSection('company')} />;
+    if (activeSection === 'stores') return data.company ? <StoreManagement stores={data.stores} onCreate={createStore} onUpdate={updateStore} onDelete={deleteStore} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa desde la pestaña Empresa para poder guardar sucursales propias." onBackToGuide={() => setActiveSection('company')} />;
     if (activeSection === 'coupons') return data.company ? <CouponManagement stores={data.stores} coupons={data.coupons} onCreate={createCoupon} onUpdate={updateCoupon} onUploadImage={uploadCouponImage} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa desde la pestaña Empresa antes de crear promociones." onBackToGuide={() => setActiveSection('company')} />;
     if (activeSection === 'hours') return data.company ? <HoursManagement stores={data.stores} hours={data.serviceHours} onSave={saveWeeklySchedule} /> : <EmptySection title="Primero registra tu empresa" description="Vincula la empresa desde la pestaña Empresa antes de configurar horarios." onBackToGuide={() => setActiveSection('company')} />;
+    if (activeSection === 'alerts' && session.user.role === 'business') return data.company
+      ? <BusinessAnnouncementsManagement announcements={data.announcements} onCreate={createAnnouncement} onUpdate={updateAnnouncement} onDelete={deleteAnnouncement} onUploadImage={uploadAnnouncementImage} />
+      : <EmptySection title="Primero registra tu empresa" description="Vincula tu empresa para crear avisos para tus clientes." onBackToGuide={() => setActiveSection('company')} />;
     return <AlertsManagement alerts={data.alerts} />;
   }
 
@@ -421,7 +459,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
       {data.company?.approvalStatus === 'rejected' ? <Card style={{ backgroundColor: '#FFF7F8', borderColor: '#F2D9E0' }}><Text style={{ color: C.pink, fontSize: 13, fontWeight: '800' }}>Tu empresa necesita ajustes</Text><Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>Actualiza la información desde Perfil público. Al guardar los cambios, la solicitud volverá a revisión.</Text><Pressable onPress={() => { setActiveSection('company'); setProfileEditor('company'); }} accessibilityRole="button" style={{ alignSelf: 'flex-start', paddingVertical: 7, marginTop: 5 }}><Text style={{ color: C.pink, fontSize: 11, fontWeight: '800' }}>Editar datos de la empresa →</Text></Pressable></Card> : null}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 10 }}>
         {availableSections.map((section) => {
-          const counts = { company: data.company ? 1 : 0, stores: data.stores.length, coupons: data.coupons.length, sales: data.coupons.filter((coupon) => !isExpiredOffer(coupon)).length, hours: data.serviceHours.length, alerts: data.alerts.length };
+          const counts = { company: data.company ? 1 : 0, stores: data.stores.length, coupons: data.coupons.length, sales: data.coupons.filter((coupon) => !isExpiredOffer(coupon)).length, hours: data.serviceHours.length, alerts: data.announcements?.length || 0 };
           return <PanelTab key={section.key} section={section} active={section.key === activeSection} count={counts[section.key]} onPress={() => setActiveSection(section.key)} />;
         })}
       </View>

@@ -4,6 +4,7 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, IsNull, Repository } from 'typeorm';
 import {
   Alert,
+  BusinessAnnouncement,
   Company,
   Coupon,
   CouponRedemption,
@@ -14,7 +15,7 @@ import {
 } from '../database/entities/index.js';
 import { UserRole } from '../database/entities/index.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import type { CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, RedeemCouponInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
+import type { BusinessAnnouncementInput, CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, RedeemCouponInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
 
 @Injectable()
 export class BusinessService {
@@ -197,7 +198,7 @@ export class BusinessService {
   async savePublicProfileLayout(user: AuthenticatedUser, input: SavePublicProfileLayoutInput) {
     const company = await this.requireOwnedCompany(user);
     const allowedThemes = ['classic', 'midnight', 'forest'];
-    const allowedBlocks = ['hero', 'contact', 'location', 'carousel', 'promotions', 'text', 'image', 'gallery', 'videos', 'highlights', 'hours', 'branches', 'terms'];
+    const allowedBlocks = ['hero', 'contact', 'location', 'carousel', 'promotions', 'announcements', 'text', 'image', 'gallery', 'videos', 'highlights', 'hours', 'branches', 'terms'];
     if (!input || !allowedThemes.includes(input.theme || '')) {
       throw new BadRequestException('Selecciona uno de los temas disponibles');
     }
@@ -290,6 +291,7 @@ export class BusinessService {
         coupons: [],
         serviceHours: [],
         alerts: [],
+        announcements: [],
       };
     }
 
@@ -298,6 +300,99 @@ export class BusinessService {
     }
 
     return this.loadOverview(user.companyId);
+  }
+
+  async deleteStore(user: AuthenticatedUser, storeId: number) {
+    const company = await this.requireOwnedCompany(user);
+    return this.dataSource.transaction(async (manager) => {
+      const stores = manager.getRepository(Store);
+      const store = await stores.findOne({ where: { id: storeId, companyId: { id: company.id } } });
+      if (!store) throw new NotFoundException('La sucursal no existe o no pertenece a tu negocio');
+
+      const couponRepository = manager.getRepository(Coupon);
+      const coupons = await couponRepository.find({ where: { storeId: { id: store.id } }, select: { id: true } });
+      const couponIds = coupons.map(({ id }) => id);
+      if (couponIds.length) {
+        await manager.getRepository(CouponRedemption).delete({ coupon: { id: In(couponIds) } });
+        await couponRepository.delete({ id: In(couponIds) });
+        const currentCompany = await manager.getRepository(Company).findOne({ where: { id: company.id } });
+        const featuredId = currentCompany?.publicProfileLayout?.sales?.featuredCouponId;
+        if (currentCompany?.publicProfileLayout?.sales && featuredId && couponIds.includes(featuredId)) {
+          currentCompany.publicProfileLayout = {
+            ...currentCompany.publicProfileLayout,
+            sales: { ...currentCompany.publicProfileLayout.sales, featuredCouponId: null },
+          };
+          await manager.getRepository(Company).save(currentCompany);
+        }
+      }
+
+      await manager.getRepository(ServiceHour).delete({ storeId: { id: store.id } });
+      await stores.delete({ id: store.id });
+      return { success: true, storeId: store.id };
+    });
+  }
+
+  async createAnnouncement(user: AuthenticatedUser, input: BusinessAnnouncementInput) {
+    const company = await this.requireOwnedCompany(user);
+    const values = this.validateAnnouncementInput(input, {
+      title: '', content: '', imageUrl: null, publishDate: new Date().toISOString().slice(0, 10), expiresAt: null, status: 'draft',
+    });
+    return this.dataSource.getRepository(BusinessAnnouncement).save(
+      this.dataSource.getRepository(BusinessAnnouncement).create({ ...values, company }),
+    );
+  }
+
+  async updateAnnouncement(user: AuthenticatedUser, announcementId: number, input: BusinessAnnouncementInput) {
+    const company = await this.requireOwnedCompany(user);
+    const announcement = await this.findOwnedAnnouncement(company, announcementId);
+    if (!input || typeof input !== 'object') throw new BadRequestException('Envía los datos del aviso');
+    Object.assign(announcement, this.validateAnnouncementInput(input, announcement, true));
+    return this.dataSource.getRepository(BusinessAnnouncement).save(announcement);
+  }
+
+  async deleteAnnouncement(user: AuthenticatedUser, announcementId: number) {
+    const company = await this.requireOwnedCompany(user);
+    const announcement = await this.findOwnedAnnouncement(company, announcementId);
+    await this.dataSource.getRepository(BusinessAnnouncement).remove(announcement);
+    return { success: true, announcementId };
+  }
+
+  private async findOwnedAnnouncement(company: Company, announcementId: number) {
+    const announcement = await this.dataSource.getRepository(BusinessAnnouncement).findOne({
+      where: { id: announcementId },
+      relations: { company: true },
+    });
+    if (!announcement || announcement.company?.id !== company.id) {
+      throw new NotFoundException('El aviso no existe o no pertenece a tu negocio');
+    }
+    return announcement;
+  }
+
+  private validateAnnouncementInput(
+    input: BusinessAnnouncementInput,
+    current: Pick<BusinessAnnouncement, 'title' | 'content' | 'imageUrl' | 'publishDate' | 'expiresAt' | 'status'>,
+    partial = false,
+  ) {
+    if (!input || typeof input !== 'object') throw new BadRequestException('Envía los datos del aviso');
+    const title = input.title === undefined && partial ? current.title : this.requiredText(input.title, 'El título debe tener entre 2 y 120 caracteres', 120);
+    const content = input.content === undefined && partial ? current.content : this.requiredText(input.content, 'La descripción debe tener entre 2 y 2,000 caracteres', 2000);
+    const imageUrl = input.imageUrl === undefined ? current.imageUrl : this.optionalText(input.imageUrl, 500) ?? null;
+    if (imageUrl && !this.isSupportedCouponImageUrl(imageUrl)) {
+      throw new BadRequestException('Sube la imagen del aviso desde el panel antes de guardarla');
+    }
+    const publishDate = input.publishDate === undefined && partial ? current.publishDate : this.validateCalendarDate(input.publishDate, 'Escribe una fecha de publicación válida');
+    const expiresAt = input.expiresAt === undefined && partial ? current.expiresAt : input.expiresAt ? this.validateCalendarDate(input.expiresAt, 'Escribe una fecha de expiración válida') : null;
+    if (expiresAt && expiresAt < publishDate) throw new BadRequestException('La expiración debe ser el mismo día o posterior a la publicación');
+    const status = input.status === undefined && partial ? current.status : input.status;
+    if (status !== 'published' && status !== 'draft') throw new BadRequestException('El estado debe ser publicado o borrador');
+    return { title, content, imageUrl, publishDate, expiresAt, status };
+  }
+
+  private validateCalendarDate(value: unknown, message: string) {
+    if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) throw new BadRequestException(message);
+    const date = new Date(`${value}T00:00:00.000Z`);
+    if (Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) throw new BadRequestException(message);
+    return value;
   }
 
   // Registra sucursales únicamente bajo la empresa vinculada a quien inició sesión.
@@ -679,7 +774,7 @@ export class BusinessService {
     const company = companyId
       ? await this.companies.findOne({
           where: { id: companyId },
-          relations: { cityIds: true, categories: true, subcategories: true },
+          relations: { cityIds: true, categories: true, subcategories: true, announcements: true },
         })
       : null;
 
@@ -722,6 +817,12 @@ export class BusinessService {
         })
       : [];
     const alerts = await this.alerts.find({ where: { active: true }, order: { id: 'DESC' } });
+    const announcements = companyId
+      ? await this.dataSource.getRepository(BusinessAnnouncement).find({
+          where: { company: { id: companyId } },
+          order: { publishDate: 'DESC', id: 'DESC' },
+        })
+      : [];
 
     return {
       company,
@@ -729,6 +830,7 @@ export class BusinessService {
       coupons: couponsWithRedemptionCounts,
       serviceHours: [...companyHours, ...storeHours],
       alerts,
+      announcements,
     };
   }
 }

@@ -51,6 +51,12 @@ export class CatalogService {
     return this.dataSource.getRepository(Store).createQueryBuilder('store')
       .leftJoinAndSelect('store.cityId', 'city')
       .leftJoinAndSelect('store.companyId', 'company')
+      .leftJoinAndSelect(
+        'company.announcements',
+        'announcement',
+        'announcement.status = :published AND announcement.publishDate <= CURRENT_DATE AND (announcement.expiresAt IS NULL OR announcement.expiresAt >= CURRENT_DATE)',
+        { published: 'published' },
+      )
       .leftJoinAndSelect('store.service_hours', 'serviceHour')
       .where('(company.id IS NULL OR company.approvalStatus = :status)', { status: 'approved' })
       .getMany();

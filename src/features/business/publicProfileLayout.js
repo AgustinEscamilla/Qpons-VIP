@@ -4,6 +4,7 @@ export const PUBLIC_PROFILE_BLOCKS = [
   { id: 'location', label: 'Ubicación y llegada', description: 'Dirección de la sucursal y acceso a la ruta en GPS.' },
   { id: 'carousel', label: 'Carrusel de promociones', description: 'Ofertas activas en tarjetas que los clientes pueden deslizar.', defaultVisible: false },
   { id: 'promotions', label: 'Promociones VIP', description: 'Cupones publicados por el negocio.' },
+  { id: 'announcements', label: 'Avisos', description: 'Comunicados y noticias que publiques para tus clientes.', defaultVisible: false },
   { id: 'text', label: 'Texto promocional', description: 'Un mensaje para presentar tus productos, servicios o una campaña.', defaultVisible: false },
   { id: 'image', label: 'Imagen promocional', description: 'Una imagen destacada para anunciar tu negocio o una oferta.', defaultVisible: false },
   { id: 'gallery', label: 'Galería de fotos', description: 'Imágenes adicionales de tus sucursales y promociones.' },

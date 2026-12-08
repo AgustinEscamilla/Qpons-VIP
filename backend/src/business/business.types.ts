@@ -49,6 +49,15 @@ export interface UpdateStoreInput extends Omit<CreateStoreInput, 'cityId'> {
   cityId?: number | null;
 }
 
+export interface BusinessAnnouncementInput {
+  title?: string;
+  content?: string;
+  imageUrl?: string | null;
+  publishDate?: string;
+  expiresAt?: string | null;
+  status?: 'published' | 'draft';
+}
+
 // Horario que pertenece a una sucursal de la empresa autenticada.
 export interface CreateServiceHourInput {
   storeId?: number;

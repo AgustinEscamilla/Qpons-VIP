@@ -12,7 +12,7 @@ export const BUSINESS_SECTIONS = [
   { key: 'coupons', label: 'Cupones', title: 'Cupones', description: 'Consulta las promociones asociadas a tus sucursales.' },
   { key: 'sales', label: 'Ventas', title: 'Ventas y promociones', description: 'Organiza las ofertas que ven tus clientes y administra tu escaparate público.' },
   { key: 'hours', label: 'Horarios', title: 'Horarios de servicio', description: 'Consulta los horarios de atención que están registrados.' },
-  { key: 'alerts', label: 'Avisos', title: 'Avisos', description: 'Revisa los avisos activos para tus clientes.' },
+  { key: 'alerts', label: 'Avisos', title: 'Avisos', description: 'Crea y administra comunicados para tus clientes.' },
 ];
 
 export function PanelTab({ section, active, onPress, count }) {
@@ -34,7 +34,7 @@ export function SummaryCards({ data }) {
     Empresas: data.company ? 1 : 0,
     Sucursales: data.stores.length,
     Cupones: data.coupons.length,
-    Avisos: data.alerts.length,
+    Avisos: data.announcements?.length || 0,
   };
 
   return (
