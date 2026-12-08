@@ -61,6 +61,7 @@ function App() {
   const businessProfilePalette = screen === 'DetalleNegocio' && selectedStore
     ? getPublicProfilePalette(selectedStore.companyId?.publicProfileLayout?.theme)
     : null;
+  const screenBackgroundColor = businessProfilePalette?.page || C.bg;
   // El perfil público del negocio ocupa el ancho de escritorio; las demás vistas conservan su límite de lectura.
   const contentMaxWidth = isDesktopExperience ? (screen === 'DetalleNegocio' ? '100%' : 1440) : ['Acceso', 'Perfil', 'Favoritos', 'Negocio', 'DetalleNegocio', 'Buscar', 'Cupón QR', 'Recuperar', 'Crear cuenta', 'Verificar'].includes(screen) ? 560 : 960;
   React.useEffect(() => {
@@ -276,10 +277,10 @@ function App() {
       <Text style={{ color: C.muted, textAlign: 'center', marginTop: 18, fontSize: 10 }}>♙  Encriptación TLS 256-bit protegida por QPONS Privilege</Text>
     </>;
   };
-  return <SafeAreaView style={{ flex: 1, backgroundColor: C.bg }}>
+  return <SafeAreaView style={{ flex: 1, backgroundColor: screenBackgroundColor }}>
     <StatusBar style="dark" />
     {showDesktopHeader ? <DesktopHeader screen={screen} onNavigate={navigateDesktop} location={activeCustomerLocation} cities={catalog.cities} onLocationChange={setCustomerLocation} palette={businessProfilePalette} /> : null}
-    <ScrollView style={{ flex: 1 }} contentContainerStyle={{ paddingHorizontal: isDesktop && screen === 'DetalleNegocio' ? 0 : isDesktop ? 32 : 16, paddingTop: showDesktopHeader ? 0 : isDesktop ? 28 : 16, paddingBottom: 24, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
+    <ScrollView style={{ flex: 1, backgroundColor: screenBackgroundColor }} contentContainerStyle={{ backgroundColor: screenBackgroundColor, paddingHorizontal: isDesktop && screen === 'DetalleNegocio' ? 0 : isDesktop ? 32 : 16, paddingTop: showDesktopHeader ? 0 : isDesktop ? 28 : 16, paddingBottom: 24, alignItems: 'center' }} keyboardShouldPersistTaps="handled">
       <View style={{ width: '100%', maxWidth: contentMaxWidth }}>{content()}</View>
       {isDesktopExperience ? <View style={{ width: '100%' }}><DesktopFooter palette={businessProfilePalette} /></View> : null}
     </ScrollView>
