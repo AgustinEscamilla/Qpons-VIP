@@ -27,7 +27,7 @@ export function CustomerCouponList({ coupons, onOpen, isFavoriteCoupon, onToggle
   </View>)}</View>;
 }
 
-// Muestra un QR funcional asociado al identificador persistente del cupón seleccionado.
+// Muestra el QR único del cupón; el servidor registra y limita cada canje.
 export function CouponQrScreen({ coupon, onBack, isFavoriteCoupon, onToggleCoupon, favoritesReady = true }) {
   return (
     <View>
@@ -46,13 +46,13 @@ export function CouponQrScreen({ coupon, onBack, isFavoriteCoupon, onToggleCoupo
             <View style={{ marginTop: 17, backgroundColor: C.white, padding: 12, borderRadius: 14, borderWidth: 1, borderColor: '#EEF0F5' }}>
               <QRCode value={getCouponQrValue(coupon)} size={210} color={C.navy} backgroundColor={C.white} quietZone={8} />
             </View>
-            <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15, marginTop: 10 }}>Muestra este QR en la sucursal para identificar el cupón.</Text>
+            <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15, marginTop: 10 }}>QR único de esta promoción. El servidor verifica el límite y registra cada canje.</Text>
             {coupon.code ? <Text style={{ color: C.navy, fontSize: 13, fontWeight: '800', letterSpacing: 1.2, marginTop: 12 }}>Código: {coupon.code}</Text> : null}
             {coupon.expiration ? <Text style={{ color: C.pink, fontSize: 11, marginTop: 8 }}>Vence: {new Date(coupon.expiration).toLocaleDateString()}</Text> : null}
             {coupon.terms ? <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 12 }}>{coupon.terms}</Text> : null}
           </View>
         </Card>
-        <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15 }}>El QR identifica la promoción. La validación y registro del canje en caja todavía requiere conectar el lector del negocio.</Text>
+        <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15 }}>El QR está vinculado a esta promoción y solo se registra una vez por cuenta de cliente.</Text>
       </>}
     </View>
   );

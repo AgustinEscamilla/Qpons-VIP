@@ -44,10 +44,10 @@ export function DesktopCouponDetail({ coupon: suppliedCoupon, store, coupons, on
               {coupon ? <Button onPress={onRequireAuth} style={{ width: '100%' }}>Iniciar sesión para usar</Button> : null}
             </>}
           </View>
-          {isAuthenticated ? <Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 12 }}>Muestra este código QR en la sucursal para identificar la promoción.</Text> : null}
+          {isAuthenticated ? <Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 12 }}>QR único de esta promoción. El servidor valida cada canje y muestra los usos restantes.</Text> : null}
           {coupon?.expiration ? <Text style={{ color: C.pink, fontSize: 11, marginTop: 8 }}>Válido hasta {coupon.expiration}</Text> : null}
           <Button onPress={onBack}>Volver a explorar</Button>
-          <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 12 }}>La lectura y validación del QR en caja se habilitará con el flujo de canje del negocio.</Text>
+          <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 12 }}>El canje se valida en el servidor. Cada cuenta solo puede usar este QR una vez.</Text>
         </Card>
       </View>
     </View>
