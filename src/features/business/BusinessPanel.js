@@ -225,6 +225,22 @@ export function BusinessPanel({ session, onBack, onLogout }) {
         });
         setSelectedPreviewBlock(blockId);
       };
+      const moveBlockToPosition = (sourceId, targetId, position) => {
+        if (!sourceId || !targetId || sourceId === targetId) return;
+        setLayoutDraft((current) => {
+          const base = current || savedLayout;
+          const sourceIndex = base.blocks.findIndex((item) => item.id === sourceId);
+          if (sourceIndex < 0) return base;
+          const next = [...base.blocks];
+          const [draggedBlock] = next.splice(sourceIndex, 1);
+          const targetIndex = next.findIndex((item) => item.id === targetId);
+          if (targetIndex < 0) return base;
+          next.splice(targetIndex + (position === 'after' ? 1 : 0), 0, { ...draggedBlock, visible: true });
+          return { ...base, blocks: next };
+        });
+        setSelectedPreviewBlock(sourceId);
+        setDropPreviewTarget(null);
+      };
       const replaceSelectedBlock = (replacementId) => {
         const next = [...currentLayout.blocks];
         const selectedIndex = next.findIndex((block) => block.id === selectedPreviewBlock);
@@ -243,22 +259,7 @@ export function BusinessPanel({ session, onBack, onLogout }) {
       const editor = profileEditors.find(([key]) => key === profileEditor)?.[1] || 'Vista previa';
       return <>
         <Card style={{ padding: 16, backgroundColor: '#F9FAFF' }}><Label style={{ fontSize: 16 }}>Así verán tu negocio los clientes</Label><Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>Puedes cambiar entre celular y computadora. Usa las opciones de abajo para editar cada parte de esta ficha.</Text></Card>
-      const moveBlockToPosition = (sourceId, targetId, position) => {
-        if (!sourceId || !targetId || sourceId === targetId) return;
-        setLayoutDraft((current) => {
-          const base = current || savedLayout;
-          const sourceIndex = base.blocks.findIndex((item) => item.id === sourceId);
-          if (sourceIndex < 0) return base;
-          const next = [...base.blocks];
-          const [draggedBlock] = next.splice(sourceIndex, 1);
-          const targetIndex = next.findIndex((item) => item.id === targetId);
-          if (targetIndex < 0) return base;
-          next.splice(targetIndex + (position === 'after' ? 1 : 0), 0, { ...draggedBlock, visible: true });
-          return { ...base, blocks: next };
-        });
-        setSelectedPreviewBlock(sourceId);
-        setDropPreviewTarget(null);
-      };
+
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>{profileEditors.map(([key, label]) => <ProfileEditorButton key={key} label={label} active={profileEditor === key} onPress={() => setProfileEditor(key)} />)}</View>
         {profileEditor === 'preview' ? <>
           <View style={{ flexDirection: 'row', justifyContent: 'center', marginBottom: 10 }}><ProfileEditorButton label="Vista celular" active={previewMode === 'mobile'} onPress={() => setPreviewMode('mobile')} /><ProfileEditorButton label="Vista computadora" active={previewMode === 'desktop'} onPress={() => setPreviewMode('desktop')} /></View>
