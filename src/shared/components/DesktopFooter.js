@@ -12,7 +12,7 @@ const columns = [
 // Pie de página informativo para la experiencia web de escritorio.
 export function DesktopFooter({ palette }) {
   const theme = palette || { surface: C.white, ink: C.navy, muted: C.muted, accent: C.pink };
-  return <View style={{ width: '100%', backgroundColor: theme.surface, marginTop: 44, paddingHorizontal: 32, paddingVertical: 34 }}>
+  return <View style={{ width: '100%', backgroundColor: theme.surface, paddingHorizontal: 32, paddingVertical: 34 }}>
     <View style={{ width: '100%', maxWidth: 1440, alignSelf: 'center', flexDirection: 'row', justifyContent: 'space-between', gap: 28 }}>
       <View style={{ flex: 1.2 }}><BrandLogo size={15} /><Text style={{ color: theme.muted, fontSize: 11, lineHeight: 17, marginTop: 8, maxWidth: 270 }}>Recompensas y experiencias exclusivas en McAllen y el Valle del Río Grande.</Text></View>
       {columns.map(([title, ...items]) => <View key={title} style={{ flex: 1 }}>{[title, ...items].map((item, index) => <Text key={item} style={{ color: index ? theme.muted : theme.ink, fontSize: index ? 10 : 12, fontWeight: index ? '400' : '700', marginBottom: 7 }}>{item}</Text>)}</View>)}
