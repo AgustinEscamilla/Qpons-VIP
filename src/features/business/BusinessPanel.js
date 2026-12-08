@@ -29,6 +29,8 @@ export function BusinessPanel({ session, onBack, onLogout }) {
   const [selectedPreviewBlock, setSelectedPreviewBlock] = React.useState('hero');
   const [showBlockPicker, setShowBlockPicker] = React.useState(false);
   const [loading, setLoading] = React.useState(!isAdmin);
+  const [draggingBlockId, setDraggingBlockId] = React.useState(null);
+  const [dropPreviewTarget, setDropPreviewTarget] = React.useState(null);
   const [error, setError] = React.useState(null);
   const selectedSection = availableSections.find((section) => section.key === activeSection) ?? availableSections[0];
   const companyLinked = Boolean(session.user.companyId || data.company);
@@ -241,6 +243,22 @@ export function BusinessPanel({ session, onBack, onLogout }) {
       const editor = profileEditors.find(([key]) => key === profileEditor)?.[1] || 'Vista previa';
       return <>
         <Card style={{ padding: 16, backgroundColor: '#F9FAFF' }}><Label style={{ fontSize: 16 }}>Así verán tu negocio los clientes</Label><Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>Puedes cambiar entre celular y computadora. Usa las opciones de abajo para editar cada parte de esta ficha.</Text></Card>
+      const moveBlockToPosition = (sourceId, targetId, position) => {
+        if (!sourceId || !targetId || sourceId === targetId) return;
+        setLayoutDraft((current) => {
+          const base = current || savedLayout;
+          const sourceIndex = base.blocks.findIndex((item) => item.id === sourceId);
+          if (sourceIndex < 0) return base;
+          const next = [...base.blocks];
+          const [draggedBlock] = next.splice(sourceIndex, 1);
+          const targetIndex = next.findIndex((item) => item.id === targetId);
+          if (targetIndex < 0) return base;
+          next.splice(targetIndex + (position === 'after' ? 1 : 0), 0, { ...draggedBlock, visible: true });
+          return { ...base, blocks: next };
+        });
+        setSelectedPreviewBlock(sourceId);
+        setDropPreviewTarget(null);
+      };
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 8 }}>{profileEditors.map(([key, label]) => <ProfileEditorButton key={key} label={label} active={profileEditor === key} onPress={() => setProfileEditor(key)} />)}</View>
         {profileEditor === 'preview' ? <>
           <View style={{ flexDirection: 'row', justifyContent: 'center', marginBottom: 10 }}><ProfileEditorButton label="Vista celular" active={previewMode === 'mobile'} onPress={() => setPreviewMode('mobile')} /><ProfileEditorButton label="Vista computadora" active={previewMode === 'desktop'} onPress={() => setPreviewMode('desktop')} /></View>
@@ -309,52 +327,75 @@ export function BusinessPanel({ session, onBack, onLogout }) {
               {!selectedPreviewStore ? <EmptySection title="Agrega una sucursal para previsualizar" description="Registra una ubicación y agrega promociones para ver los bloques en tu ficha." onBackToGuide={() => setProfileEditor('stores')} /> : <ScrollView horizontal={previewMode === 'desktop'} showsHorizontalScrollIndicator={previewMode === 'desktop'} contentContainerStyle={{ justifyContent: previewMode === 'desktop' ? 'flex-start' : 'center', width: previewMode === 'desktop' ? undefined : '100%' }}><View style={{ width: previewMode === 'desktop' ? 900 : '100%', maxWidth: previewMode === 'mobile' ? 390 : 900, alignSelf: 'center', backgroundColor: C.bg, borderRadius: 18, borderWidth: 1, borderColor: '#E6EAF2', padding: 10, marginTop: 9 }}><BusinessProfileView store={selectedPreviewStore} stores={previewStores} coupons={data.coupons} serviceHours={data.serviceHours} layout={currentLayout} desktop={previewMode === 'desktop'} previewOnly /></View></ScrollView>}
             </Card>
           </> : null}
-          {profileEditor === 'design' ? <>
-            <Card style={{ padding: 16 }}>
-              <Label style={{ fontSize: 16 }}>Elige el estilo de tu ficha</Label>
-              <Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>Estos cambios afectan la vista del negocio en celular y computadora.</Text>
-              <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>{PUBLIC_PROFILE_THEMES.map((theme) => <ProfileEditorButton key={theme.id} label={theme.label} active={currentLayout.theme === theme.id} onPress={() => setLayoutDraft({ ...currentLayout, theme: theme.id })} />)}</View>
-            </Card>
-            <Card style={{ padding: 16 }}>
-              <Label style={{ fontSize: 16 }}>Bloques de contenido</Label>
-              <Text style={{ color: C.muted, fontSize: 11, marginTop: 5 }}>QPONS define los bloques disponibles. Puedes ordenarlos, ocultarlos o editar su contenido desde las secciones del panel.</Text>
-              {currentLayout.blocks.map((block, index) => {
-                const definition = PUBLIC_PROFILE_BLOCKS.find((item) => item.id === block.id);
-                return <View key={block.id} onLayout={(event) => { blockLayoutRef.current[block.id] = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height }; }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 11, borderBottomWidth: index === currentLayout.blocks.length - 1 ? 0 : 1, borderBottomColor: '#EDF0F6' }}>
-                  <DragHandle index={index} label={definition?.label} onDrop={dropBlock} />
-                  <View style={{ flex: 1, marginRight: 8 }}><Text style={{ color: C.navy, fontSize: 12, fontWeight: '700' }}>{definition?.label}</Text><Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 3 }}>{definition?.description}</Text></View>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Subir ${definition?.label}`} disabled={index === 0} onPress={() => moveBlock(index, -1)} style={{ padding: 8, opacity: index === 0 ? 0.35 : 1 }}><Text style={{ color: C.navy, fontSize: 17 }}>↑</Text></Pressable>
-                  <Pressable accessibilityRole="button" accessibilityLabel={`Bajar ${definition?.label}`} disabled={index === currentLayout.blocks.length - 1} onPress={() => moveBlock(index, 1)} style={{ padding: 8, opacity: index === currentLayout.blocks.length - 1 ? 0.35 : 1 }}><Text style={{ color: C.navy, fontSize: 17 }}>↓</Text></Pressable>
-                  <Pressable accessibilityRole="switch" accessibilityState={{ checked: block.visible, disabled: block.id === 'hero' }} disabled={block.id === 'hero'} onPress={() => setLayoutDraft({ ...currentLayout, blocks: currentLayout.blocks.map((item) => item.id === block.id ? { ...item, visible: !item.visible } : item) })} style={{ minWidth: 54, alignItems: 'center', backgroundColor: block.visible ? C.navy : '#E5E9F1', borderRadius: 16, paddingHorizontal: 9, paddingVertical: 7, opacity: block.id === 'hero' ? 0.7 : 1 }}><Text style={{ color: block.visible ? C.white : C.navy, fontSize: 9, fontWeight: '800' }}>{block.visible ? 'VISIBLE' : 'OCULTO'}</Text></Pressable>
-                </View>;
-              })}
-              <Pressable accessibilityRole="button" disabled={savingLayout} onPress={saveLayout} style={{ backgroundColor: C.navy, borderRadius: 24, paddingVertical: 14, alignItems: 'center', marginTop: 12, opacity: savingLayout ? 0.65 : 1 }}><Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>{savingLayout ? 'Guardando diseño…' : 'Guardar diseño'}</Text></Pressable>
-              <Button secondary onPress={() => { setLayoutDraft(createDefaultPublicProfileLayout()); setLayoutFeedback('Diseño predeterminado listo. Guarda para publicarlo.'); }}>Restablecer bloques</Button>
-              {layoutFeedback ? <Text accessibilityLiveRegion="polite" style={{ color: layoutFeedback.includes('no se pudo') ? C.pink : C.green, fontSize: 11, marginTop: 8 }}>{layoutFeedback}</Text> : null}
-            </Card>
-            <Card style={{ padding: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
-                <View style={{ flex: 1, minWidth: 160, marginRight: 8 }}>
-                  <Label style={{ fontSize: 16 }}>Vista previa en vivo</Label>
-                  <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>Se actualiza al instante mientras cambias el tema, los bloques o su orden.</Text>
+          {profileEditor === 'design' ? <View style={{ flexDirection: Platform.OS === 'web' ? 'row' : 'column', flexWrap: Platform.OS === 'web' ? 'wrap' : 'nowrap', alignItems: 'flex-start', gap: 12 }}>
+            <View style={{ flexGrow: 1, flexBasis: Platform.OS === 'web' ? 320 : 'auto', minWidth: Platform.OS === 'web' ? 300 : undefined }}>
+              <Card style={{ padding: 16 }}>
+                <Label style={{ fontSize: 16 }}>Elige el estilo de tu ficha</Label>
+                <Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>Los cambios se aplican a la vista de celular y computadora.</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 10 }}>{PUBLIC_PROFILE_THEMES.map((theme) => <ProfileEditorButton key={theme.id} label={theme.label} active={currentLayout.theme === theme.id} onPress={() => setLayoutDraft({ ...currentLayout, theme: theme.id })} />)}</View>
+              </Card>
+              <Card style={{ padding: 16 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 }}>
+                  <View style={{ flex: 1 }}><Label style={{ fontSize: 16 }}>Bloques de contenido</Label><Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 5 }}>Arrastra un bloque hasta la vista previa o usa las flechas. Los cambios se reflejan al instante.</Text></View>
+                  <Text style={{ color: C.pink, fontSize: 11, fontWeight: '800' }}>{currentLayout.blocks.length} bloques</Text>
                 </View>
-                <View style={{ flexDirection: 'row', marginTop: 6 }}>
-                  <ProfileEditorButton label="Celular" active={previewMode === 'mobile'} onPress={() => setPreviewMode('mobile')} />
-                  <ProfileEditorButton label="Computadora" active={previewMode === 'desktop'} onPress={() => setPreviewMode('desktop')} />
+                {currentLayout.blocks.map((block, index) => {
+                  const definition = PUBLIC_PROFILE_BLOCKS.find((item) => item.id === block.id);
+                  const row = <View key={block.id} onLayout={(event) => { blockLayoutRef.current[block.id] = { y: event.nativeEvent.layout.y, height: event.nativeEvent.layout.height }; }} style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 10, paddingHorizontal: 8, borderBottomWidth: index === currentLayout.blocks.length - 1 ? 0 : 1, borderBottomColor: '#EDF0F6', backgroundColor: draggingBlockId === block.id ? '#F1F5FF' : 'transparent', borderRadius: 11 }}>
+                    <DragHandle index={index} label={definition?.label} onDrop={dropBlock} />
+                    <View style={{ flex: 1, minWidth: 100, marginRight: 4 }}><Text style={{ color: C.navy, fontSize: 11, fontWeight: '700' }}>{definition?.label}</Text><Text numberOfLines={2} style={{ color: C.muted, fontSize: 9, lineHeight: 13, marginTop: 3 }}>{definition?.description}</Text></View>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Subir ${definition?.label}`} disabled={index === 0} onPress={() => moveBlock(index, -1)} style={{ padding: 7, opacity: index === 0 ? 0.35 : 1 }}><Text style={{ color: C.navy, fontSize: 16 }}>↑</Text></Pressable>
+                    <Pressable accessibilityRole="button" accessibilityLabel={`Bajar ${definition?.label}`} disabled={index === currentLayout.blocks.length - 1} onPress={() => moveBlock(index, 1)} style={{ padding: 7, opacity: index === currentLayout.blocks.length - 1 ? 0.35 : 1 }}><Text style={{ color: C.navy, fontSize: 16 }}>↓</Text></Pressable>
+                    <Pressable accessibilityRole="switch" accessibilityState={{ checked: block.visible, disabled: block.id === 'hero' }} disabled={block.id === 'hero'} onPress={() => setLayoutDraft({ ...currentLayout, blocks: currentLayout.blocks.map((item) => item.id === block.id ? { ...item, visible: !item.visible } : item) })} style={{ minWidth: 54, alignItems: 'center', backgroundColor: block.visible ? C.navy : '#E5E9F1', borderRadius: 16, paddingHorizontal: 8, paddingVertical: 7, opacity: block.id === 'hero' ? 0.7 : 1 }}><Text style={{ color: block.visible ? C.white : C.navy, fontSize: 8, fontWeight: '800' }}>{block.visible ? 'VISIBLE' : 'OCULTO'}</Text></Pressable>
+                  </View>;
+                  return Platform.OS === 'web' ? React.createElement('div', {
+                    key: block.id,
+                    draggable: true,
+                    onDragStart: (event) => {
+                      event.dataTransfer?.setData('text/plain', block.id);
+                      if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+                      setDraggingBlockId(block.id);
+                      setSelectedPreviewBlock(block.id);
+                    },
+                    onDragEnd: () => { setDraggingBlockId(null); setDropPreviewTarget(null); },
+                    style: { cursor: 'grab', touchAction: 'pan-y' },
+                  }, row) : row;
+                })}
+                <Pressable accessibilityRole="button" disabled={savingLayout} onPress={saveLayout} style={{ backgroundColor: C.navy, borderRadius: 24, paddingVertical: 14, alignItems: 'center', marginTop: 12, opacity: savingLayout ? 0.65 : 1 }}><Text style={{ color: C.white, fontSize: 13, fontWeight: '800' }}>{savingLayout ? 'Guardando diseño…' : 'Guardar diseño'}</Text></Pressable>
+                <Button secondary onPress={() => { setLayoutDraft(createDefaultPublicProfileLayout()); setLayoutFeedback('Diseño predeterminado listo. Guarda para publicarlo.'); }}>Restablecer bloques</Button>
+                {layoutFeedback ? <Text accessibilityLiveRegion="polite" style={{ color: layoutFeedback.includes('no se pudo') ? C.pink : C.green, fontSize: 11, marginTop: 8 }}>{layoutFeedback}</Text> : null}
+              </Card>
+            </View>
+            <View style={{ flexGrow: 2, flexBasis: Platform.OS === 'web' ? 520 : 'auto', minWidth: Platform.OS === 'web' ? 320 : undefined }}>
+              <Card style={{ padding: 14 }}>
+                <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                  <View style={{ flex: 1, minWidth: 160, marginRight: 8 }}>
+                    <Label style={{ fontSize: 16 }}>Vista previa en vivo</Label>
+                    <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>Arrastra aquí cualquier bloque. La línea rosa indica dónde quedará.</Text>
+                  </View>
+                  <View style={{ flexDirection: 'row', marginTop: 6 }}>
+                    <ProfileEditorButton label="Celular" active={previewMode === 'mobile'} onPress={() => setPreviewMode('mobile')} />
+                    <ProfileEditorButton label="Computadora" active={previewMode === 'desktop'} onPress={() => setPreviewMode('desktop')} />
+                  </View>
                 </View>
-              </View>
-              {!selectedPreviewStore ? <EmptySection title="Agrega una sucursal para ver la vista previa" description="Primero registra una ubicación para visualizar cómo quedará la ficha pública." onBackToGuide={() => setProfileEditor('stores')} /> : <ScrollView horizontal={previewMode === 'desktop'} showsHorizontalScrollIndicator={previewMode === 'desktop'} contentContainerStyle={{ justifyContent: previewMode === 'desktop' ? 'flex-start' : 'center', width: previewMode === 'desktop' ? undefined : '100%' }}><View style={{ width: previewMode === 'desktop' ? 900 : '100%', maxWidth: previewMode === 'mobile' ? 390 : 900, alignSelf: 'center', backgroundColor: C.bg, borderRadius: 18, borderWidth: 1, borderColor: '#E6EAF2', padding: 10, marginTop: 9 }}><Text style={{ color: C.muted, fontSize: 9, marginBottom: 7, textAlign: 'center' }}>VISTA {previewMode === 'mobile' ? 'CELULAR' : 'COMPUTADORA'} · BORRADOR SIN GUARDAR</Text><BusinessProfileView store={selectedPreviewStore} stores={previewStores} coupons={data.coupons} serviceHours={data.serviceHours} layout={currentLayout} desktop={previewMode === 'desktop'} previewOnly builderMode selectedBlockId={selectedPreviewBlock} onSelectBlock={setSelectedPreviewBlock} onDropBlock={dropCanvasBlock} onBlockLayout={(id, layout) => { previewCanvasLayoutsRef.current[id] = layout; }} /></View></ScrollView>}
-              {selectedBlockDefinition ? <Card style={{ padding: 14, marginTop: 10 }}>
-                <Label style={{ fontSize: 15 }}>Bloque seleccionado: {selectedBlockDefinition.label}</Label>
-                <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>{selectedBlockDefinition.description}</Text>
-                <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
-                  <ProfileEditorButton label="Modificar este bloque" active={false} onPress={() => { setShowBlockPicker(false); setProfileEditor(editSectionByBlock[selectedPreviewBlock] || 'company'); }} />
-                  <ProfileEditorButton label={showBlockPicker ? 'Cancelar cambio' : 'Cambiar bloque'} active={showBlockPicker} onPress={() => setShowBlockPicker((open) => !open)} />
-                </View>
-                {showBlockPicker ? <><Text style={{ color: C.muted, fontSize: 10, marginBottom: 7 }}>Elige qué sección ocupará esta posición. El bloque actual intercambiará su lugar y visibilidad.</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{PUBLIC_PROFILE_BLOCKS.filter((block) => block.id !== selectedPreviewBlock).map((block) => <ProfileEditorButton key={block.id} label={block.label} active={false} onPress={() => replaceSelectedBlock(block.id)} />)}</View></> : null}
-              </Card> : null}
-            </Card>
-          </> : null}
+                {!selectedPreviewStore ? <EmptySection title="Agrega una sucursal para ver la vista previa" description="Primero registra una ubicación para visualizar cómo quedará la ficha pública." onBackToGuide={() => setProfileEditor('stores')} /> : <ScrollView horizontal={previewMode === 'desktop' && Platform.OS !== 'web'} showsHorizontalScrollIndicator={previewMode === 'desktop' && Platform.OS !== 'web'} contentContainerStyle={{ justifyContent: 'center', width: '100%' }}>
+                  <View style={{ width: previewMode === 'mobile' ? 390 : '100%', maxWidth: '100%', alignSelf: 'center', backgroundColor: C.bg, borderRadius: 18, borderWidth: 1, borderColor: '#E6EAF2', padding: 10, marginTop: 9 }}>
+                    <Text style={{ color: C.muted, fontSize: 9, marginBottom: 7, textAlign: 'center' }}>VISTA {previewMode === 'mobile' ? 'CELULAR' : 'COMPUTADORA'} · BORRADOR SIN GUARDAR</Text>
+                    <BusinessProfileView store={selectedPreviewStore} stores={previewStores} coupons={data.coupons} serviceHours={data.serviceHours} layout={currentLayout} desktop={previewMode === 'desktop'} previewOnly builderMode selectedBlockId={selectedPreviewBlock} draggingBlockId={draggingBlockId} dropPreviewTarget={dropPreviewTarget} onSelectBlock={setSelectedPreviewBlock} onDropBlock={dropCanvasBlock} onDropListBlock={moveBlockToPosition} onDropPreviewTarget={setDropPreviewTarget} onBlockLayout={(id, nextLayout) => { previewCanvasLayoutsRef.current[id] = nextLayout; }} />
+                  </View>
+                </ScrollView>}
+                {selectedBlockDefinition ? <Card style={{ padding: 14, marginTop: 10 }}>
+                  <Label style={{ fontSize: 15 }}>Bloque seleccionado: {selectedBlockDefinition.label}</Label>
+                  <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>{selectedBlockDefinition.description}</Text>
+                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginTop: 8 }}>
+                    <ProfileEditorButton label="Modificar este bloque" active={false} onPress={() => { setShowBlockPicker(false); setProfileEditor(editSectionByBlock[selectedPreviewBlock] || 'company'); }} />
+                    <ProfileEditorButton label={showBlockPicker ? 'Cancelar cambio' : 'Cambiar bloque'} active={showBlockPicker} onPress={() => setShowBlockPicker((open) => !open)} />
+                  </View>
+                  {showBlockPicker ? <><Text style={{ color: C.muted, fontSize: 10, marginBottom: 7 }}>Elige qué sección ocupará esta posición. El bloque actual intercambiará su lugar y visibilidad.</Text><View style={{ flexDirection: 'row', flexWrap: 'wrap' }}>{PUBLIC_PROFILE_BLOCKS.filter((block) => block.id !== selectedPreviewBlock).map((block) => <ProfileEditorButton key={block.id} label={block.label} active={false} onPress={() => replaceSelectedBlock(block.id)} />)}</View></> : null}
+                </Card> : null}
+              </Card>
+            </View>
+          </View> : null}
           <Text style={{ color: C.muted, fontSize: 10, marginTop: 5 }}>Editando: {editor}</Text>
         </>}
       </>;

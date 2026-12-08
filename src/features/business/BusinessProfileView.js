@@ -1,5 +1,5 @@
 import React from 'react';
-import { Alert, Image, Linking, PanResponder, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Image, Linking, PanResponder, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { Card, Header } from '../../shared/components/UI.js';
 import { FavoriteButton } from '../../shared/components/FavoriteButton.js';
 import BusinessLocationMap from '../location/BusinessLocationMap';
@@ -62,7 +62,7 @@ function EditableBlockFrame({ block, label, selected, builderMode, palette, onSe
   </View>;
 }
 
-export function BusinessProfileView({ store, stores = [], coupons = [], serviceHours = [], layout: suppliedLayout, onBack, onOpenCoupon, onOpenStore, desktop = false, previewOnly = false, builderMode = false, selectedBlockId, onSelectBlock, onDropBlock, onBlockLayout, isFavoriteCoupon, isFavoriteStore, onToggleCoupon, onToggleStore, favoritesReady = true }) {
+export function BusinessProfileView({ store, stores = [], coupons = [], serviceHours = [], layout: suppliedLayout, onBack, onOpenCoupon, onOpenStore, desktop = false, previewOnly = false, builderMode = false, selectedBlockId, draggingBlockId, dropPreviewTarget, onSelectBlock, onDropBlock, onDropListBlock, onDropPreviewTarget, onBlockLayout, isFavoriteCoupon, isFavoriteStore, onToggleCoupon, onToggleStore, favoritesReady = true }) {
   if (!store) return <View>{!previewOnly ? <Header title="Negocio" back={onBack} /> : null}<EmptyBlock text="Agrega una sucursal para previsualizar el perfil." palette={getPublicProfilePalette('classic')} /></View>;
   const company = store.companyId || {};
   const layout = normalizePublicProfileLayout(suppliedLayout || company.publicProfileLayout);
@@ -169,7 +169,42 @@ export function BusinessProfileView({ store, stores = [], coupons = [], serviceH
     <View style={{ width: '100%', maxWidth: desktop && !previewOnly ? 1920 : '100%', alignSelf: 'center', paddingHorizontal: desktop && !previewOnly ? 32 : 0, paddingTop: previewOnly ? 10 : desktop ? 22 : 0, paddingBottom: desktop && !previewOnly ? 24 : 0 }}>
       {!previewOnly ? <Header title={store.name} back={onBack} /> : null}
       <View style={{ flexDirection: desktop ? 'row' : 'column', flexWrap: desktop ? 'wrap' : 'nowrap', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12 }}>
-        {blocks.map((block) => <View key={block.id} style={{ width: desktop ? (fullWidthBlocks.includes(block.id) ? '100%' : '48.5%') : '100%' }}><EditableBlockFrame block={block} label={PUBLIC_PROFILE_BLOCKS.find((item) => item.id === block.id)?.label || block.id} selected={selectedBlockId === block.id} builderMode={builderMode} palette={palette} onSelect={onSelectBlock} onDrop={onDropBlock} onLayout={(event) => onBlockLayout?.(block.id, event.nativeEvent.layout)}>{block.content}</EditableBlockFrame></View>)}
+        {blocks.map((block) => {
+          const blockWidth = desktop ? (fullWidthBlocks.includes(block.id) ? '100%' : '48.5%') : '100%';
+          const blockLabel = PUBLIC_PROFILE_BLOCKS.find((item) => item.id === block.id)?.label || block.id;
+          const makeDropTarget = Platform.OS === 'web' && builderMode;
+          const renderBlock = <EditableBlockFrame block={block} label={blockLabel} selected={selectedBlockId === block.id} builderMode={builderMode} palette={palette} onSelect={onSelectBlock} onDrop={onDropBlock}>{block.content}</EditableBlockFrame>;
+          if (!makeDropTarget) return <View key={block.id} onLayout={(event) => onBlockLayout?.(block.id, event.nativeEvent.layout)} style={{ width: blockWidth }}>{renderBlock}</View>;
+          const isDropBefore = dropPreviewTarget?.blockId === block.id && dropPreviewTarget.position === 'before';
+          const isDropAfter = dropPreviewTarget?.blockId === block.id && dropPreviewTarget.position === 'after';
+          const placementForEvent = (event) => {
+            const bounds = event.currentTarget.getBoundingClientRect();
+            return event.clientY < bounds.top + bounds.height / 2 ? 'before' : 'after';
+          };
+          return React.createElement('div', {
+            key: block.id,
+            onDragOver: (event) => {
+              event.preventDefault();
+              if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+              const position = placementForEvent(event);
+              if (dropPreviewTarget?.blockId !== block.id || dropPreviewTarget.position !== position) onDropPreviewTarget?.({ blockId: block.id, position });
+            },
+            onDrop: (event) => {
+              event.preventDefault();
+              const sourceId = event.dataTransfer?.getData('text/plain') || draggingBlockId;
+              onDropListBlock?.(sourceId, block.id, placementForEvent(event));
+            },
+            style: {
+              width: blockWidth,
+              minWidth: 0,
+              boxSizing: 'border-box',
+              borderTop: isDropBefore ? `4px solid ${palette.accent}` : '4px solid transparent',
+              borderBottom: isDropAfter ? `4px solid ${palette.accent}` : '4px solid transparent',
+              borderRadius: 10,
+              transition: 'border-color 120ms ease',
+            },
+          }, <View onLayout={(event) => onBlockLayout?.(block.id, event.nativeEvent.layout)} style={{ width: '100%' }}>{renderBlock}</View>);
+        })}
       </View>
     </View>
   </View>;
