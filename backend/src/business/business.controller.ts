@@ -9,7 +9,7 @@ import { RolesGuard } from '../auth/roles.guard.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
 import { BusinessService } from './business.service.js';
 import { MediaStorageService } from '../storage/media-storage.service.js';
-import type { CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
+import type { CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, RedeemCouponInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
 
 // Punto de entrada protegido para el futuro panel privado de negocios.
 @Controller('business')
@@ -90,6 +90,12 @@ export class BusinessController {
   @Patch('coupons/:couponId')
   updateCoupon(@CurrentUser() user: AuthenticatedUser, @Param('couponId', ParseIntPipe) couponId: number, @Body() input: UpdateCouponInput) {
     return this.businessService.updateCoupon(user, couponId, input);
+  }
+
+  @Post('coupons/:couponId/redeem')
+  @Roles(UserRole.CUSTOMER)
+  redeemCoupon(@CurrentUser() user: AuthenticatedUser, @Param('couponId', ParseIntPipe) couponId: number, @Body() input: RedeemCouponInput) {
+    return this.businessService.redeemCoupon(user, couponId, input);
   }
 
   @Post('coupons/image')

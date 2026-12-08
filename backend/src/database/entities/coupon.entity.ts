@@ -1,16 +1,24 @@
 import { randomUUID } from 'node:crypto';
-import { BeforeInsert, Column, Entity, JoinColumn, ManyToOne, PrimaryGeneratedColumn } from 'typeorm';
+import { BeforeInsert, Column, Entity, Index, JoinColumn, ManyToOne, OneToMany, PrimaryGeneratedColumn } from 'typeorm';
 import type { Relation } from 'typeorm';
+import { CouponRedemption } from './coupon-redemption.entity.js';
 import { Store } from './store.entity.js';
 
 // Promocion visible en el catalogo, vinculada a la sucursal que la ofrece.
 @Entity('coupons')
+@Index('UQ_coupons_qrToken', ['qrToken'], { unique: true })
 export class Coupon {
   @PrimaryGeneratedColumn()
   id!: number;
 
   @Column({ name: 'documentId', unique: true })
   documentId!: string;
+
+  @Column({ type: 'varchar', length: 64, default: () => 'gen_random_uuid()::text' })
+  qrToken!: string;
+
+  @Column({ type: 'int', default: 1 })
+  maxRedemptions!: number;
 
   @Column()
   name!: string;
@@ -55,10 +63,18 @@ export class Coupon {
   @JoinColumn({ name: 'storeId' })
   storeId?: Relation<Store>;
 
+  @OneToMany(() => CouponRedemption, (redemption) => redemption.coupon)
+  redemptions!: Relation<CouponRedemption[]>;
+
   @BeforeInsert()
   generateDocumentId() {
     if (!this.documentId) {
       this.documentId = randomUUID();
     }
+  }
+
+  @BeforeInsert()
+  generateQrToken() {
+    if (!this.qrToken) this.qrToken = randomUUID();
   }
 }

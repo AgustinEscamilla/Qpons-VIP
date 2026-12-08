@@ -89,7 +89,7 @@ function App() {
     setBusinessSession(null);
     saveAuthSession(session, 'customer').catch(() => {});
     setCustomerLocation(customerLocationFromUser(session?.user));
-    const destination = isDesktop ? 'Perfil' : screen === 'Favoritos' ? 'Favoritos' : postLoginDestination;
+    const destination = postLoginDestination === 'Escanear QR' ? 'Escanear QR' : isDesktop ? 'Perfil' : screen === 'Favoritos' ? 'Favoritos' : postLoginDestination;
     setPostLoginDestination('Inicio');
     go(destination);
   };
@@ -169,7 +169,7 @@ function App() {
       return <DesktopCouponDetail coupon={selectedCoupon} store={relatedStore} coupons={catalog.coupons} isAuthenticated={!!customerSession} onRequireAuth={() => { setMemberGateIntent('coupon'); setMemberGateVisible(true); }} onBack={() => go(screen === 'Cupón QR' ? 'Perfil' : 'Inicio')} onSelectCoupon={(coupon) => { setSelectedCoupon(coupon); setSelectedStore(null); }} isFavoriteCoupon={favorites.isFavoriteCoupon} onToggleCoupon={favorites.toggleCoupon} favoritesReady={favorites.ready} />;
     }
     if (screen === 'Cupón QR') return <CouponQrScreen coupon={selectedCoupon} onBack={() => go('Perfil')} isFavoriteCoupon={favorites.isFavoriteCoupon} onToggleCoupon={favorites.toggleCoupon} favoritesReady={favorites.ready} />;
-    if (screen === 'Escanear QR') return <QrScannerScreen coupons={catalog.coupons} onBack={() => go('Inicio')} onOpenCoupon={openCoupon} />;
+    if (screen === 'Escanear QR') return <QrScannerScreen customerToken={customerSession?.accessToken} onBack={() => go('Inicio')} onRequireAuth={() => { setPostLoginDestination('Escanear QR'); go('Acceso'); }} />;
     if (!isDesktop && screen === 'Perfil') return customerSession
       ? <CustomerProfileScreen session={customerSession} coupons={catalog.coupons} stores={catalog.stores} favoriteCouponIds={favorites.couponIds} onSessionChange={updateCustomerSession} onLocationChange={setCustomerLocation} onExplore={() => go('Buscar')} onLogout={requestCustomerLogout} isFavoriteCoupon={favorites.isFavoriteCoupon} onToggleCoupon={favorites.toggleCoupon} favoritesReady={favorites.ready} />
       : <CustomerAccessScreen onAuthenticated={(session, accountType) => { if (accountType === 'business') finishBusinessAuthentication(session); else finishCustomerAuthentication(session); }} onRegister={(role) => { setRegistrationRole(role); go('Crear cuenta'); }} />;

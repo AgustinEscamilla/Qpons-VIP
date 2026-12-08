@@ -73,6 +73,7 @@ export interface CreateCouponInput {
   name?: string;
   description?: string;
   code?: string;
+  maxRedemptions?: number;
   expiration?: string;
   terms?: string;
   image_1?: string;
@@ -87,3 +88,7 @@ export interface CreateCouponInput {
 
 // Datos editables de una promoción publicada por el propietario.
 export type UpdateCouponInput = Omit<CreateCouponInput, 'storeId'>;
+
+export interface RedeemCouponInput {
+  qrToken?: string;
+}

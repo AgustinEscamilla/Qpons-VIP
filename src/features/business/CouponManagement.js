@@ -10,7 +10,7 @@ import { Feedback, ExpirationCalendar, OptionChip, useSubmit } from './BusinessF
 
 // Crea y edita promociones; conserva la vigencia, imagen y QR del cupon.
 export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUploadImage }) {
-  const emptyCoupon = { storeId: null, name: '', description: '', code: '', expiration: '', terms: '', image_1: '', image_2: '', image_3: '', image_4: '', image_5: '', tiktok_video: '', youtube_url_video: '', facebook_url_video: '' };
+  const emptyCoupon = { storeId: null, name: '', description: '', code: '', maxRedemptions: '1', expiration: '', terms: '', image_1: '', image_2: '', image_3: '', image_4: '', image_5: '', tiktok_video: '', youtube_url_video: '', facebook_url_video: '' };
   const [form, setForm] = React.useState(emptyCoupon);
   const [editingCouponId, setEditingCouponId] = React.useState(null);
   const [validation, setValidation] = React.useState('');
@@ -56,9 +56,11 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
   function saveCoupon() {
     if (!form.storeId || form.name.trim().length < 2) { setValidation('Selecciona una sucursal y escribe el nombre de la promoción.'); return; }
     if (form.expiration && !/^\d{4}-\d{2}-\d{2}$/.test(form.expiration)) { setValidation('Usa el formato de fecha AAAA-MM-DD.'); return; }
+    const maxRedemptions = Number(form.maxRedemptions);
+    if (!Number.isSafeInteger(maxRedemptions) || maxRedemptions < 1 || maxRedemptions > 100000) { setValidation('El límite total debe ser un número entre 1 y 100000.'); return; }
     if (uploadingImage) { setValidation('Espera a que termine de subir la imagen.'); return; }
     setValidation('');
-    submit({ ...form, name: form.name.trim(), description: form.description.trim(), code: form.code.trim(), terms: form.terms.trim(), expiration: editingCouponId ? form.expiration : form.expiration || undefined });
+    submit({ ...form, maxRedemptions, name: form.name.trim(), description: form.description.trim(), code: form.code.trim(), terms: form.terms.trim(), expiration: editingCouponId ? form.expiration : form.expiration || undefined });
   }
 
   // Carga en el formulario los datos de la tarjeta para que el negocio los modifique.
@@ -71,6 +73,7 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
       name: coupon.name || '',
       description: coupon.description || '',
       code: coupon.code || '',
+      maxRedemptions: String(coupon.maxRedemptions || 1),
       expiration: coupon.expiration ? String(coupon.expiration).slice(0, 10) : '',
       terms: coupon.terms || '',
       image_1: coupon.image_1 || '',
@@ -107,6 +110,8 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
           <Field label="Descripción" value={form.description} onChangeText={(description) => setForm((current) => ({ ...current, description }))} placeholder="Explica qué incluye la promoción" maxLength={2000} multiline />
           <Field label="Código (opcional)" value={form.code} onChangeText={(code) => setForm((current) => ({ ...current, code }))} placeholder="Se genera automáticamente al publicar" maxLength={80} autoCapitalize="characters" />
           <Text style={{ color: C.muted, fontSize: 10, marginTop: 5 }}>Déjalo vacío y asignaremos un código aleatorio único al cupón.</Text>
+          <Field label="Límite total de canjes *" value={form.maxRedemptions} onChangeText={(maxRedemptions) => setForm((current) => ({ ...current, maxRedemptions: maxRedemptions.replace(/\D/g, '') }))} placeholder="1" maxLength={6} keyboardType="number-pad" />
+          <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>Cada cliente puede canjear este QR una sola vez. El límite cuenta el total de clientes que pueden usar la promoción.</Text>
           <Label style={{ fontSize: 14, marginTop: 17 }}>Fotos del negocio y la promoción</Label>
           <Text style={{ color: C.muted, fontSize: 11, lineHeight: 16, marginTop: 4 }}>Selecciona hasta 5 imágenes para la ficha pública. Máximo 5 MB por imagen.</Text>
           {previewUris.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 11 }}>{previewUris.map((uri, index) => <Image key={`${uri}-${index}`} source={{ uri }} resizeMode="cover" accessibilityLabel={`Vista previa ${index + 1}`} style={{ width: 150, height: 100, borderRadius: 14, marginRight: 8, backgroundColor: C.pale }} />)}</ScrollView> : null}
@@ -135,7 +140,8 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
           <Text style={{ color: C.pink, fontSize: 11, fontWeight: '700', marginTop: 7 }}>{coupon.storeId?.name || 'Sucursal'}{coupon.code ? ` · Código ${coupon.code}` : ''}</Text>
           {coupon.expiration ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 3 }}>Vence: {new Date(coupon.expiration).toLocaleDateString()}</Text> : null}
           <View style={{ borderTopWidth: 1, borderTopColor: '#F0F2F8', marginTop: 13, paddingTop: 13, alignItems: 'center' }}>
-            <Label style={{ fontSize: 13, alignSelf: 'flex-start' }}>QR de este cupón</Label>
+            <Label style={{ fontSize: 13, alignSelf: 'flex-start' }}>QR único de esta promoción</Label>
+            <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, alignSelf: 'flex-start', marginTop: 4 }}>Canjes registrados: {coupon.redemptionCount || 0} de {coupon.maxRedemptions || 1} · Disponibles: {Math.max(0, (coupon.maxRedemptions || 1) - (coupon.redemptionCount || 0))}</Text>
             <View accessibilityLabel={`Código QR para ${coupon.name}`} style={{ padding: 10, backgroundColor: C.white, borderRadius: 12, marginTop: 10 }}>
               <QRCode
                 value={getCouponQrValue(coupon)}
@@ -145,7 +151,7 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
                 quietZone={8}
               />
             </View>
-            <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 9 }}>Identifica esta promoción. El canje automático requiere un lector conectado al sistema.</Text>
+            <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 9 }}>Muestra este QR a tus clientes. El servidor valida cada canje y respeta el límite configurado.</Text>
           </View>
         </Card>
       ))}

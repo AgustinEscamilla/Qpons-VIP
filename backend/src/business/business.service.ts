@@ -6,6 +6,7 @@ import {
   Alert,
   Company,
   Coupon,
+  CouponRedemption,
   City,
   ServiceHour,
   Store,
@@ -13,7 +14,7 @@ import {
 } from '../database/entities/index.js';
 import { UserRole } from '../database/entities/index.js';
 import type { AuthenticatedUser } from '../auth/auth.types.js';
-import type { CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
+import type { CreateCompanyInput, CreateCouponInput, CreateServiceHourInput, CreateStoreInput, RedeemCouponInput, SavePublicProfileLayoutInput, SaveWeeklyScheduleInput, UpdateCompanyApprovalInput, UpdateCouponInput, UpdateStoreInput } from './business.types.js';
 
 @Injectable()
 export class BusinessService {
@@ -420,6 +421,7 @@ export class BusinessService {
     const description = this.optionalText(input?.description, 2000);
     const requestedCode = this.optionalText(input?.code, 80);
     const code = requestedCode ? requestedCode.toUpperCase() : await this.generateCouponCode();
+    const maxRedemptions = this.validateMaxRedemptions(input?.maxRedemptions ?? 1);
     const terms = this.optionalText(input?.terms, 2000);
     const media = this.validateCouponMedia(input);
     let expiration: Date | undefined;
@@ -434,6 +436,7 @@ export class BusinessService {
       name,
       ...(description ? { description } : {}),
       ...(code ? { code } : {}),
+      maxRedemptions,
       ...(terms ? { terms } : {}),
       ...media,
       ...(expiration ? { expiration } : {}),
@@ -456,6 +459,12 @@ export class BusinessService {
     if (input.name !== undefined) coupon.name = this.requiredText(input.name, 'El nombre del cupón es obligatorio', 120);
     if (input.description !== undefined) coupon.description = this.optionalText(input.description, 2000) ?? '';
     if (input.terms !== undefined) coupon.terms = this.optionalText(input.terms, 2000) ?? '';
+    if (input.maxRedemptions !== undefined) {
+      const nextLimit = this.validateMaxRedemptions(input.maxRedemptions);
+      const redeemedCount = await this.dataSource.getRepository(CouponRedemption).count({ where: { coupon: { id: coupon.id } } });
+      if (nextLimit < redeemedCount) throw new BadRequestException(`El límite no puede ser menor a los ${redeemedCount} canjes ya registrados`);
+      coupon.maxRedemptions = nextLimit;
+    }
     Object.assign(coupon, this.validateCouponMedia(input, coupon));
     if (input.code !== undefined) {
       const code = this.optionalText(input.code, 80)?.toUpperCase();
@@ -477,6 +486,84 @@ export class BusinessService {
     }
 
     return this.coupons.save(coupon);
+  }
+
+  // Registra un canje único por cliente y limita la cantidad total de clientes de la promoción.
+  async redeemCoupon(user: AuthenticatedUser, couponId: number, input: RedeemCouponInput) {
+    if (user.role !== UserRole.CUSTOMER) throw new ForbiddenException('Solo una cuenta de cliente puede canjear este cupón');
+    const qrToken = this.requiredText(input?.qrToken, 'El código QR no es válido', 64);
+
+    return this.dataSource.transaction(async (manager) => {
+      const coupon = await manager.getRepository(Coupon).createQueryBuilder('coupon')
+        .setLock('pessimistic_write')
+        .where('coupon.id = :couponId', { couponId })
+        .getOne();
+
+      if (!coupon || coupon.qrToken !== qrToken) throw new NotFoundException('Este código QR no corresponde a una promoción válida');
+
+      const redemptions = manager.getRepository(CouponRedemption);
+      const redeemedCount = await redemptions.count({ where: { coupon: { id: coupon.id } } });
+      const remainingUses = Math.max(0, coupon.maxRedemptions - redeemedCount);
+      const existingRedemption = await redemptions.findOne({ where: { coupon: { id: coupon.id }, customer: { id: user.id } } });
+
+      if (existingRedemption) {
+        return {
+          status: 'already_redeemed',
+          success: false,
+          message: 'Este código QR ya fue escaneado con tu cuenta.',
+          couponName: coupon.name,
+          totalUses: coupon.maxRedemptions,
+          redeemedUses: redeemedCount,
+          remainingUses,
+        };
+      }
+
+      if (coupon.expiration && coupon.expiration.getTime() <= Date.now()) {
+        return {
+          status: 'expired',
+          success: false,
+          message: 'Este cupón ya venció.',
+          couponName: coupon.name,
+          totalUses: coupon.maxRedemptions,
+          redeemedUses: redeemedCount,
+          remainingUses,
+        };
+      }
+
+      if (remainingUses === 0) {
+        return {
+          status: 'limit_reached',
+          success: false,
+          message: 'Este código QR ya alcanzó el total de escaneos permitidos.',
+          couponName: coupon.name,
+          totalUses: coupon.maxRedemptions,
+          redeemedUses: redeemedCount,
+          remainingUses,
+        };
+      }
+
+      await redemptions.save(redemptions.create({ coupon, customer: { id: user.id } as User }));
+      const nextRedeemedCount = redeemedCount + 1;
+      const nextRemainingUses = coupon.maxRedemptions - nextRedeemedCount;
+
+      return {
+        status: 'redeemed',
+        success: true,
+        message: 'Código QR escaneado con éxito.',
+        couponName: coupon.name,
+        totalUses: coupon.maxRedemptions,
+        redeemedUses: nextRedeemedCount,
+        remainingUses: nextRemainingUses,
+      };
+    });
+  }
+
+  private validateMaxRedemptions(value: unknown) {
+    const maxRedemptions = Number(value);
+    if (!Number.isSafeInteger(maxRedemptions) || maxRedemptions < 1 || maxRedemptions > 100_000) {
+      throw new BadRequestException('El límite total debe ser un número entero entre 1 y 100000');
+    }
+    return maxRedemptions;
   }
 
   private validateCouponMedia(input: CreateCouponInput, current?: Coupon) {
@@ -609,6 +696,18 @@ export class BusinessService {
           order: { id: 'DESC' },
         })
       : [];
+    const redemptionCounts = storeIds.length
+      ? await this.dataSource.getRepository(CouponRedemption).createQueryBuilder('redemption')
+        .innerJoin('redemption.coupon', 'coupon')
+        .innerJoin('coupon.storeId', 'store')
+        .where('store.id IN (:...storeIds)', { storeIds })
+        .select('coupon.id', 'couponId')
+        .addSelect('COUNT(redemption.id)', 'redeemedCount')
+        .groupBy('coupon.id')
+        .getRawMany<{ couponId: string; redeemedCount: string }>()
+      : [];
+    const redemptionsByCoupon = new Map(redemptionCounts.map(({ couponId, redeemedCount }) => [Number(couponId), Number(redeemedCount)]));
+    const couponsWithRedemptionCounts = coupons.map((coupon) => Object.assign(coupon, { redemptionCount: redemptionsByCoupon.get(coupon.id) || 0 }));
     const companyHours = companyId
       ? await this.serviceHours.find({
           // Solo incluye horarios generales de la empresa, no los ya asociados a sucursales.
@@ -627,7 +726,7 @@ export class BusinessService {
     return {
       company,
       stores,
-      coupons,
+      coupons: couponsWithRedemptionCounts,
       serviceHours: [...companyHours, ...storeHours],
       alerts,
     };

@@ -2,59 +2,81 @@ import React from 'react';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { Pressable, Text, View } from 'react-native';
 import { Button, Card, Header, Label } from '../../shared/components/UI.js';
+import { couponApi } from '../../services/api/coupon.service.js';
+import { parseCouponQrValue } from './couponQr.js';
 import { colors as C } from '../../shared/theme/colors.js';
 
-function findCouponFromQr(value, coupons) {
-  const rawValue = String(value || '').trim();
-  if (!rawValue) return null;
-
-  let payload;
-  try {
-    payload = JSON.parse(rawValue);
-  } catch {
-    return coupons.find((coupon) => String(coupon.code || '').toLowerCase() === rawValue.toLowerCase()) || null;
+function redemptionMessage(result) {
+  const count = `${result.redeemedUses ?? 0} de ${result.totalUses ?? 0}`;
+  const remaining = Number(result.remainingUses) || 0;
+  if (result.status === 'redeemed') {
+    return `${result.message} ${result.couponName || 'Cupón'}: ${count} canjes registrados. Quedan ${remaining} uso(s) para otros clientes.`;
   }
-
-  if (!payload || payload.app !== 'QPONS-VIP' || payload.type !== 'coupon') return null;
-  return coupons.find((coupon) => {
-    const idMatches = payload.documentId != null && String(coupon.documentId || coupon.id) === String(payload.documentId);
-    const codeMatches = payload.code && String(coupon.code || '').toLowerCase() === String(payload.code).toLowerCase();
-    return idMatches || codeMatches;
-  }) || null;
+  if (result.status === 'already_redeemed') {
+    return `Este cupón ya fue escaneado con tu cuenta. Quedan ${remaining} uso(s) para otros clientes.`;
+  }
+  if (result.status === 'limit_reached') return 'Este cupón ya alcanzó su límite total de canjes.';
+  if (result.status === 'expired') return 'Este cupón ya venció y no se puede canjear.';
+  return result.message || 'No se pudo validar este cupón.';
 }
 
-export function QrScannerScreen({ coupons = [], onBack, onOpenCoupon }) {
+export function QrScannerScreen({ customerToken, onBack, onRequireAuth }) {
   const [permission, requestPermission] = useCameraPermissions();
-  const [scanMessage, setScanMessage] = React.useState('Centra el código QR dentro del recuadro.');
+  const [scanMessage, setScanMessage] = React.useState('Centra el código QR del negocio dentro del recuadro.');
   const [scanLocked, setScanLocked] = React.useState(false);
+  const scanLockRef = React.useRef(false);
   const [cameraError, setCameraError] = React.useState('');
+  const [resultKind, setResultKind] = React.useState('info');
 
-  const handleBarcodeScanned = ({ data }) => {
-    if (scanLocked) return;
+  const handleBarcodeScanned = async ({ data }) => {
+    if (scanLockRef.current) return;
+    scanLockRef.current = true;
     setScanLocked(true);
-    const coupon = findCouponFromQr(data, coupons);
-    if (coupon) {
-      onOpenCoupon(coupon);
+    setResultKind('error');
+    if (!customerToken) {
+      setScanMessage('Inicia sesión como cliente para registrar el canje de un cupón.');
       return;
     }
-    setScanMessage('Este QR no corresponde a un cupón disponible de QPONS VIP.');
+    const payload = parseCouponQrValue(data);
+    if (!payload) {
+      setScanMessage('Este código QR no es válido o no pertenece a una promoción de QPONS VIP.');
+      return;
+    }
+    setScanMessage('Validando el cupón…');
+    try {
+      const result = await couponApi.redeem(payload.couponId, payload.qrToken, customerToken);
+      setResultKind(result.success ? 'success' : 'error');
+      setScanMessage(redemptionMessage(result));
+    } catch (error) {
+      setResultKind('error');
+      setScanMessage(error.message || 'No se pudo conectar con el servidor para validar el cupón.');
+    }
+  };
+
+  const resetScanner = () => {
+    setScanLocked(false);
+    scanLockRef.current = false;
+    setResultKind('info');
+    setScanMessage('Centra el código QR del negocio dentro del recuadro.');
   };
 
   return <View>
     <Header title="Escanear código QR" back={onBack} />
     <Card style={{ padding: 16 }}>
-      <Label>Encuentra una promoción</Label>
+      <Label>Canjear una promoción</Label>
       <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, marginTop: 5, marginBottom: 14 }}>
-        Escanea el QR de un cupón QPONS VIP para abrir sus detalles.
+        Cada cuenta puede canjear una promoción una sola vez. El límite total se comparte entre todos los clientes.
       </Text>
 
-      {!permission ? <View style={{ height: 330, borderRadius: 20, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }}>
+      {!customerToken ? <View style={{ minHeight: 220, borderRadius: 20, backgroundColor: C.pale, padding: 20, alignItems: 'center', justifyContent: 'center' }}>
+        <Text style={{ color: C.navy, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>Inicia sesión para escanear</Text>
+        <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8 }}>El canje se guarda en tu cuenta para evitar que el mismo QR se use dos veces por el mismo cliente.</Text>
+        <Button onPress={onRequireAuth} style={{ alignSelf: 'stretch' }}>Iniciar sesión</Button>
+      </View> : !permission ? <View style={{ height: 330, borderRadius: 20, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: C.muted }}>Preparando la cámara…</Text>
       </View> : !permission.granted ? <View style={{ minHeight: 250, borderRadius: 20, backgroundColor: C.pale, padding: 20, alignItems: 'center', justifyContent: 'center' }}>
         <Text style={{ color: C.navy, fontSize: 16, fontWeight: '700', textAlign: 'center' }}>Permite el acceso a la cámara</Text>
-        <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8 }}>
-          QPONS VIP necesita la cámara para leer códigos QR de promociones.
-        </Text>
+        <Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, textAlign: 'center', marginTop: 8 }}>QPONS VIP necesita la cámara para leer el código QR del cupón.</Text>
         {permission.canAskAgain ? <Button onPress={requestPermission} style={{ alignSelf: 'stretch' }}>Permitir cámara</Button> : <Text style={{ color: C.pink, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 14 }}>Activa el permiso de cámara para QPONS VIP desde los ajustes de tu dispositivo.</Text>}
       </View> : <View style={{ height: 360, overflow: 'hidden', borderRadius: 20, backgroundColor: C.navy }}>
         {!cameraError ? <CameraView
@@ -72,15 +94,17 @@ export function QrScannerScreen({ coupons = [], onBack, onOpenCoupon }) {
         </View> : null}
       </View>}
 
-      <Text accessibilityRole={scanLocked && scanMessage.startsWith('Este QR') ? 'alert' : undefined} style={{ color: scanMessage.startsWith('Este QR') ? C.pink : C.muted, fontSize: 12, textAlign: 'center', lineHeight: 18, marginTop: 12 }}>
-        {scanMessage}
-      </Text>
-      {scanLocked && permission?.granted ? <Pressable onPress={() => { setScanLocked(false); setScanMessage('Centra el código QR dentro del recuadro.'); }} accessibilityRole="button" style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 10, marginTop: 4 }}>
-        <Text style={{ color: C.navy, fontSize: 12, fontWeight: '700' }}>Escanear otro código</Text>
-      </Pressable> : null}
+      {customerToken ? <>
+        <Text accessibilityRole={scanLocked ? 'alert' : undefined} style={{ color: resultKind === 'success' ? '#047857' : resultKind === 'error' ? C.pink : C.muted, fontSize: 12, textAlign: 'center', lineHeight: 19, marginTop: 12 }}>
+          {scanMessage}
+        </Text>
+        {scanLocked && permission?.granted ? <Pressable onPress={resetScanner} accessibilityRole="button" style={{ alignSelf: 'center', paddingHorizontal: 18, paddingVertical: 10, marginTop: 4 }}>
+          <Text style={{ color: C.navy, fontSize: 12, fontWeight: '700' }}>Escanear otro código</Text>
+        </Pressable> : null}
+      </> : null}
     </Card>
     <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginHorizontal: 12 }}>
-      El lector abre promociones QPONS VIP. El canje en caja requiere la validación del negocio.
+      El servidor registra cada canje y muestra cuántos usos totales quedan para otros clientes.
     </Text>
   </View>;
 }
