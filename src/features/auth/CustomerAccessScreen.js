@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { authApi } from '../../services/api/auth.service';
 import { validateLogin } from '../../shared/utils/formValidation.js';
 import { colors as C } from '../../shared/theme/colors.js';
+import { BrandLogo } from '../../shared/components/BrandLogo.js';
 import { Button, Card, Field, Label } from '../../shared/components/UI.js';
 
 // Inicio de sesión de cliente con validación local y credenciales verificadas por NestJS.
@@ -42,7 +43,7 @@ export function CustomerAccessScreen({ onAuthenticated, onRegister }) {
   return (
     <View style={{ width: '100%', alignItems: 'center' }}>
       <View style={{ width: '100%', flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 28 }}>
-        <Label style={{ fontSize: 22, fontWeight: '800' }}>QPONS <Text style={{ color: C.pink }}>VIP</Text></Label>
+        <BrandLogo size={22} />
         <Text style={{ color: C.navy, backgroundColor: C.white, padding: 12, borderRadius: 24 }}>⌖ McAllen, TX</Text>
       </View>
       <View style={{ alignItems: 'center', marginBottom: 22 }}>

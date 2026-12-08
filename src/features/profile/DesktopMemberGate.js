@@ -3,6 +3,7 @@ import { Modal, Pressable, ScrollView, Text, View } from 'react-native';
 import { authApi } from '../../services/api/auth.service';
 import { validateLogin, validateRegistration } from '../../shared/utils/formValidation.js';
 import { colors as C } from '../../shared/theme/colors.js';
+import { BrandLogo } from '../../shared/components/BrandLogo.js';
 import { Button, Field } from '../../shared/components/UI.js';
 
 // Acceso VIP en una ventana superpuesta para conservar visible la página actual.
@@ -111,7 +112,7 @@ export function DesktopMemberGate({ visible, onClose, onAuthenticated }) {
         <View style={{ width: '100%', maxWidth: 480, maxHeight: '90%', backgroundColor: C.white, borderRadius: 24, overflow: 'hidden', borderWidth: 1, borderColor: '#E9EDF5', shadowColor: C.navy, shadowOpacity: 0.2, shadowRadius: 28, elevation: 12 }}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: 28 }}>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
-              <Text style={{ color: C.navy, fontSize: 15, fontWeight: '900' }}>QPONS <Text style={{ color: C.pink }}>VIP</Text></Text>
+              <BrandLogo size={15} />
               <Pressable onPress={dismiss} accessibilityRole="button" accessibilityLabel="Cerrar" style={{ width: 36, height: 36, borderRadius: 18, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.navy, fontSize: 22 }}>×</Text></Pressable>
             </View>
             <Text style={{ color: C.navy, fontSize: 23, fontWeight: '800', textAlign: 'center' }}>{mode === 'choice' ? 'Únete a QPONS VIP' : mode === 'login' ? 'Inicia sesión' : 'Crea tu cuenta VIP'}</Text>

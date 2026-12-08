@@ -1,6 +1,7 @@
 import React from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { colors as C } from '../theme/colors.js';
+import { BrandLogo } from './BrandLogo.js';
 import { LocationPicker } from '../../features/location/LocationPicker.js';
 
 const links = [
@@ -17,8 +18,7 @@ export function DesktopHeader({ screen, onNavigate, location, cities = [], onLoc
   return <View style={{ position: 'relative', zIndex: 1, elevation: 1, backgroundColor: theme.surface, borderBottomWidth: 1, borderBottomColor: theme.border }}>
     <View style={{ position: 'relative', zIndex: 1, width: '100%', maxWidth: 1440, minHeight: 72, alignSelf: 'center', paddingHorizontal: 32, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 20 }}>
       <Pressable onPress={() => onNavigate('Inicio')} style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
-        <View style={{ width: 28, height: 28, borderRadius: 8, backgroundColor: theme.button, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: theme.buttonText, fontWeight: '900' }}>Q</Text></View>
-        <Text style={{ color: theme.ink, fontSize: 14, fontWeight: '900' }}>QPONS <Text style={{ color: theme.accent }}>VIP</Text></Text>
+        <BrandLogo size={14} />
       </Pressable>
       {/* Keep the location selector between the brand and the main navigation. */}
       <View style={{ alignItems: 'center', justifyContent: 'center', zIndex: 2 }}>

@@ -3,6 +3,7 @@ import { Text, View } from 'react-native';
 import { Button, Card, Field } from '../../shared/components/UI.js';
 import { RegistrationRoleSelector } from './RegistrationRoleSelector.js';
 import { colors as C } from '../../shared/theme/colors.js';
+import { BrandLogo } from '../../shared/components/BrandLogo.js';
 
 // Registro centrado con una selección clara entre cliente y negocio.
 export function RegistrationScreen({ role, onRoleChange, onBack, onContinue }) {
@@ -12,7 +13,7 @@ export function RegistrationScreen({ role, onRoleChange, onBack, onContinue }) {
     <View style={{ width: '100%', alignItems: 'center' }}>
       <View style={{ width: '100%', maxWidth: 700, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 18 }}>
         <Text onPress={onBack} style={{ color: C.navy, backgroundColor: C.pale, borderRadius: 24, padding: 14, fontSize: 20 }}>‹</Text>
-        <Text style={{ color: C.navy, backgroundColor: '#FFE0E5', borderRadius: 18, paddingHorizontal: 13, paddingVertical: 7, fontSize: 11 }}>● QPONS VIP CLUB</Text>
+        <BrandLogo size={13} />
         <View style={{ width: 42 }} />
       </View>
       <View style={{ width: '100%', maxWidth: 700, alignItems: 'center', marginBottom: 18 }}>
