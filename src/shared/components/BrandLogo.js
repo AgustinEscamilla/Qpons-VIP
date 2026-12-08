@@ -4,7 +4,7 @@ import Svg, { Polygon, Text as SvgText } from 'react-native-svg';
 // Wordmark transparente con las marcas de color integradas en Q, P y O.
 export function BrandLogo({ size = 14, style }) {
   return (
-    <Svg width={size * 5.85} height={size * 1.3} viewBox="0 0 320 70" style={style} accessibilityLabel="QPONS VIP">
+    <Svg width={size * 7.06} height={size * 1.3} viewBox="0 0 380 70" style={style} accessibilityLabel="QPONS VIP">
       <SvgText x="3" y="54" fill="#000000" fontFamily="Arial" fontSize="54" fontWeight="900">
         QPONS VIP
       </SvgText>
