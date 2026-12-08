@@ -20,6 +20,12 @@ export class Coupon {
   @Column({ type: 'int', default: 1 })
   maxRedemptions!: number;
 
+  @Column({ type: 'int', nullable: true })
+  maxCustomers?: number | null;
+
+  @Column({ type: 'date', nullable: true })
+  availableFrom?: string | null;
+
   @Column()
   name!: string;
 

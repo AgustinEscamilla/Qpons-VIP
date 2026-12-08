@@ -4,6 +4,7 @@ import { Card, Header } from '../../shared/components/UI.js';
 import { FavoriteButton } from '../../shared/components/FavoriteButton.js';
 import BusinessLocationMap from '../location/BusinessLocationMap';
 import { getMediaUrl } from '../../services/api/client.js';
+import { formatCouponAvailability } from '../coupons/couponAvailability.js';
 import { getPublicProfilePalette, normalizePublicProfileLayout, PUBLIC_PROFILE_BLOCKS } from './publicProfileLayout.js';
 
 const IMAGE_FIELDS = ['image_1', 'image_2', 'image_3', 'image_4', 'image_5'];
@@ -148,7 +149,7 @@ export function BusinessProfileView({ store, stores = [], coupons = [], serviceH
             <Text style={{ color: palette.accent, fontSize: 9, fontWeight: '800' }}>{featured ? 'OFERTA DESTACADA · QPONS VIP' : 'BENEFICIO QPONS VIP'}</Text>
             <Text style={{ color: palette.ink, fontSize: 16, fontWeight: '800', marginTop: 5 }}>{coupon.name}</Text>
             <Text style={{ color: palette.muted, fontSize: 11, lineHeight: 17, marginTop: 5 }}>{coupon.description || 'Consulta esta promoción en la sucursal.'}</Text>
-            {coupon.expiration ? <Text style={{ color: expired ? palette.accent : palette.muted, fontSize: 10, marginTop: 8 }}>{expired ? 'Venció' : 'Válido hasta'} {new Date(coupon.expiration).toLocaleDateString('es-MX')}</Text> : null}
+               {formatCouponAvailability(coupon) ? <Text style={{ color: expired ? palette.accent : palette.muted, fontSize: 10, marginTop: 8 }}>{expired ? 'Venció' : formatCouponAvailability(coupon)}</Text> : null}
             {expired ? <Text style={{ color: palette.accent, fontSize: 10, fontWeight: '700', marginTop: 10 }}>Esta promoción vencida solo se muestra en tu vista previa.</Text> : previewOnly ? <View style={{ backgroundColor: palette.button, borderRadius: 22, alignItems: 'center', paddingVertical: 11, marginTop: 12 }}><Text style={{ color: palette.buttonText, fontSize: 11, fontWeight: '800' }}>{sales.buttonLabel} →</Text></View> : <Pressable onPress={() => onOpenCoupon(coupon)} accessibilityRole="button" style={{ backgroundColor: palette.button, borderRadius: 22, alignItems: 'center', paddingVertical: 11, marginTop: 12 }}><Text style={{ color: palette.buttonText, fontSize: 11, fontWeight: '800' }}>{sales.buttonLabel} →</Text></Pressable>}
           </View>
         </View>;

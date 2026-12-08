@@ -5,6 +5,7 @@ import { Button, Card, Label } from '../../shared/components/UI.js';
 import { FavoriteButton } from '../../shared/components/FavoriteButton.js';
 import { getMediaUrl } from '../../services/api/client.js';
 import { getCouponQrValue } from './couponQr.js';
+import { formatCouponAvailability } from './couponAvailability.js';
 import { colors as C } from '../../shared/theme/colors.js';
 
 // Detalle amplio de promoción: información del negocio a la izquierda y QR a la derecha.
@@ -45,7 +46,7 @@ export function DesktopCouponDetail({ coupon: suppliedCoupon, store, coupons, on
             </>}
           </View>
           {isAuthenticated ? <Text style={{ color: C.muted, fontSize: 11, lineHeight: 17, marginTop: 12 }}>QR único de esta promoción. El servidor valida cada canje y muestra los usos restantes.</Text> : null}
-          {coupon?.expiration ? <Text style={{ color: C.pink, fontSize: 11, marginTop: 8 }}>Válido hasta {coupon.expiration}</Text> : null}
+          {formatCouponAvailability(coupon) ? <Text style={{ color: C.pink, fontSize: 11, marginTop: 8 }}>{formatCouponAvailability(coupon)}</Text> : null}
           <Button onPress={onBack}>Volver a explorar</Button>
           <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, textAlign: 'center', marginTop: 12 }}>El canje se valida en el servidor. Cada cuenta solo puede usar este QR una vez.</Text>
         </Card>

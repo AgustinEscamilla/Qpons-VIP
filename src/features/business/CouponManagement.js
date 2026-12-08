@@ -10,7 +10,7 @@ import { Feedback, ExpirationCalendar, OptionChip, useSubmit } from './BusinessF
 
 // Crea y edita promociones; conserva la vigencia, imagen y QR del cupon.
 export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUploadImage }) {
-  const emptyCoupon = { storeId: null, name: '', description: '', code: '', maxRedemptions: '1', expiration: '', terms: '', image_1: '', image_2: '', image_3: '', image_4: '', image_5: '', tiktok_video: '', youtube_url_video: '', facebook_url_video: '' };
+  const emptyCoupon = { storeId: null, name: '', description: '', code: '', maxRedemptions: '1', maxCustomers: '100', availableFrom: '', expiration: '', terms: '', image_1: '', image_2: '', image_3: '', image_4: '', image_5: '', tiktok_video: '', youtube_url_video: '', facebook_url_video: '' };
   const [form, setForm] = React.useState(emptyCoupon);
   const [editingCouponId, setEditingCouponId] = React.useState(null);
   const [validation, setValidation] = React.useState('');
@@ -55,12 +55,16 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
 
   function saveCoupon() {
     if (!form.storeId || form.name.trim().length < 2) { setValidation('Selecciona una sucursal y escribe el nombre de la promoción.'); return; }
-    if (form.expiration && !/^\d{4}-\d{2}-\d{2}$/.test(form.expiration)) { setValidation('Usa el formato de fecha AAAA-MM-DD.'); return; }
+    if (form.availableFrom && !/^\d{4}-\d{2}-\d{2}$/.test(form.availableFrom)) { setValidation('La fecha de inicio debe usar el formato AAAA-MM-DD.'); return; }
+    if (form.expiration && !/^\d{4}-\d{2}-\d{2}$/.test(form.expiration)) { setValidation('La fecha final debe usar el formato AAAA-MM-DD.'); return; }
+    if (form.availableFrom && form.expiration && form.availableFrom > form.expiration) { setValidation('La fecha de inicio debe ser anterior o igual a la fecha final.'); return; }
     const maxRedemptions = Number(form.maxRedemptions);
     if (!Number.isSafeInteger(maxRedemptions) || maxRedemptions < 1 || maxRedemptions > 100000) { setValidation('El límite total debe ser un número entre 1 y 100000.'); return; }
+    const maxCustomers = form.maxCustomers.trim() ? Number(form.maxCustomers) : null;
+    if (maxCustomers !== null && (!Number.isSafeInteger(maxCustomers) || maxCustomers < 1 || maxCustomers > 1000000)) { setValidation('El límite de clientes debe ser un número entre 1 y 1000000.'); return; }
     if (uploadingImage) { setValidation('Espera a que termine de subir la imagen.'); return; }
     setValidation('');
-    submit({ ...form, maxRedemptions, name: form.name.trim(), description: form.description.trim(), code: form.code.trim(), terms: form.terms.trim(), expiration: editingCouponId ? form.expiration : form.expiration || undefined });
+    submit({ ...form, maxRedemptions, maxCustomers, name: form.name.trim(), description: form.description.trim(), code: form.code.trim(), terms: form.terms.trim(), availableFrom: form.availableFrom || null, expiration: form.expiration || null });
   }
 
   // Carga en el formulario los datos de la tarjeta para que el negocio los modifique.
@@ -74,6 +78,8 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
       description: coupon.description || '',
       code: coupon.code || '',
       maxRedemptions: String(coupon.maxRedemptions || 1),
+      maxCustomers: coupon.maxCustomers == null ? '' : String(coupon.maxCustomers),
+      availableFrom: coupon.availableFrom ? String(coupon.availableFrom).slice(0, 10) : '',
       expiration: coupon.expiration ? String(coupon.expiration).slice(0, 10) : '',
       terms: coupon.terms || '',
       image_1: coupon.image_1 || '',
@@ -112,6 +118,8 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
           <Text style={{ color: C.muted, fontSize: 10, marginTop: 5 }}>Déjalo vacío y asignaremos un código aleatorio único al cupón.</Text>
           <Field label="Usos permitidos por cliente *" value={form.maxRedemptions} onChangeText={(maxRedemptions) => setForm((current) => ({ ...current, maxRedemptions: maxRedemptions.replace(/\D/g, '') }))} placeholder="1" maxLength={6} keyboardType="number-pad" />
           <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>Cada cliente podrá canjear su código QR esta cantidad de veces.</Text>
+          <Field label="Máximo de clientes distintos" value={form.maxCustomers} onChangeText={(maxCustomers) => setForm((current) => ({ ...current, maxCustomers: maxCustomers.replace(/\D/g, '') }))} placeholder="100" maxLength={7} keyboardType="number-pad" />
+          <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 4 }}>Por defecto, el cupón acepta hasta 100 clientes diferentes. Déjalo vacío para no limitar clientes.</Text>
           <Label style={{ fontSize: 14, marginTop: 17 }}>Fotos del negocio y la promoción</Label>
           <Text style={{ color: C.muted, fontSize: 11, lineHeight: 16, marginTop: 4 }}>Selecciona hasta 5 imágenes para la ficha pública. Máximo 5 MB por imagen.</Text>
           {previewUris.length ? <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ marginTop: 11 }}>{previewUris.map((uri, index) => <Image key={`${uri}-${index}`} source={{ uri }} resizeMode="cover" accessibilityLabel={`Vista previa ${index + 1}`} style={{ width: 150, height: 100, borderRadius: 14, marginRight: 8, backgroundColor: C.pale }} />)}</ScrollView> : null}
@@ -123,7 +131,8 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
           <Field label="TikTok / Reels" value={form.tiktok_video} onChangeText={(tiktok_video) => setForm((current) => ({ ...current, tiktok_video }))} placeholder="https://www.tiktok.com/@negocio/video/..." autoCapitalize="none" keyboardType="url" maxLength={500} />
           <Field label="YouTube" value={form.youtube_url_video} onChangeText={(youtube_url_video) => setForm((current) => ({ ...current, youtube_url_video }))} placeholder="https://youtu.be/..." autoCapitalize="none" keyboardType="url" maxLength={500} />
           <Field label="Facebook video" value={form.facebook_url_video} onChangeText={(facebook_url_video) => setForm((current) => ({ ...current, facebook_url_video }))} placeholder="https://www.facebook.com/..." autoCapitalize="none" keyboardType="url" maxLength={500} />
-          <ExpirationCalendar value={form.expiration} onChange={(expiration) => setForm((current) => ({ ...current, expiration }))} />
+          <ExpirationCalendar label="Disponible desde (opcional)" value={form.availableFrom} onChange={(availableFrom) => setForm((current) => ({ ...current, availableFrom }))} />
+          <ExpirationCalendar label="Disponible hasta (opcional)" value={form.expiration} onChange={(expiration) => setForm((current) => ({ ...current, expiration }))} />
           {editingCouponId ? <Button secondary onPress={cancelCouponEdit}>Cancelar edición</Button> : null}
           <Field label="Términos (opcional)" value={form.terms} onChangeText={(terms) => setForm((current) => ({ ...current, terms }))} placeholder="Restricciones de uso" maxLength={2000} multiline />
           <Feedback message={validation || feedback.message} error={Boolean(validation) || feedback.error} />
@@ -138,10 +147,10 @@ export function CouponManagement({ stores, coupons, onCreate, onUpdate, onUpload
           {coupon.image_1 ? <Image source={{ uri: getMediaUrl(coupon.image_1) }} resizeMode="cover" accessibilityLabel={`Imagen de ${coupon.name}`} style={{ width: '100%', height: 150, borderRadius: 14, marginTop: 9, backgroundColor: C.pale }} /> : null}
           {coupon.description ? <Text style={{ color: C.muted, fontSize: 11, marginTop: 5 }}>{coupon.description}</Text> : null}
           <Text style={{ color: C.pink, fontSize: 11, fontWeight: '700', marginTop: 7 }}>{coupon.storeId?.name || 'Sucursal'}{coupon.code ? ` · Código ${coupon.code}` : ''}</Text>
-          {coupon.expiration ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 3 }}>Vence: {new Date(coupon.expiration).toLocaleDateString()}</Text> : null}
+          {coupon.availableFrom || coupon.expiration ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 3 }}>Disponible: {coupon.availableFrom ? new Date(`${String(coupon.availableFrom).slice(0, 10)}T12:00:00`).toLocaleDateString('es-MX') : 'ahora'}{coupon.expiration ? ` al ${new Date(coupon.expiration).toLocaleDateString('es-MX')}` : ''}</Text> : null}
           <View style={{ borderTopWidth: 1, borderTopColor: '#F0F2F8', marginTop: 13, paddingTop: 13, alignItems: 'center' }}>
             <Label style={{ fontSize: 13, alignSelf: 'flex-start' }}>QR único de esta promoción</Label>
-            <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, alignSelf: 'flex-start', marginTop: 4 }}>Canjes registrados en total: {coupon.redemptionCount || 0} · Usos permitidos por cliente: {coupon.maxRedemptions || 1}</Text>
+            <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, alignSelf: 'flex-start', marginTop: 4 }}>Canjes: {coupon.redemptionCount || 0} · Usos por cliente: {coupon.maxRedemptions || 1}{coupon.maxCustomers == null ? '' : ` · Clientes: ${coupon.distinctCustomerCount || 0}/${coupon.maxCustomers}`}</Text>
             <View accessibilityLabel={`Código QR para ${coupon.name}`} style={{ padding: 10, backgroundColor: C.white, borderRadius: 12, marginTop: 10 }}>
               <QRCode
                 value={getCouponQrValue(coupon)}

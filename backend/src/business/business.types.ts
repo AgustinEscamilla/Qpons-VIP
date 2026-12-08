@@ -83,7 +83,9 @@ export interface CreateCouponInput {
   description?: string;
   code?: string;
   maxRedemptions?: number;
-  expiration?: string;
+  maxCustomers?: number | null;
+  availableFrom?: string | null;
+  expiration?: string | null;
   terms?: string;
   image_1?: string;
   image_2?: string;

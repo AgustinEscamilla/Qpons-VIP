@@ -39,7 +39,7 @@ function Feedback({ message, error }) {
 }
 
 // Calendario en pantalla para elegir vencimientos sin escribir fechas manualmente.
-function ExpirationCalendar({ value, onChange }) {
+function ExpirationCalendar({ value, onChange, label = 'Vence (opcional)' }) {
   const [visibleMonth, setVisibleMonth] = React.useState(() => startOfMonth(fromLocalDateValue(value) || new Date()));
   const [open, setOpen] = React.useState(false);
   const today = new Date();
@@ -59,10 +59,10 @@ function ExpirationCalendar({ value, onChange }) {
 
   return (
     <View style={{ marginTop: 16 }}>
-      <Label style={{ fontSize: 16 }}>Vence (opcional)</Label>
+      <Label style={{ fontSize: 16 }}>{label}</Label>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={value ? `Fecha de vencimiento ${value}. Toca para cambiarla` : 'Seleccionar fecha de vencimiento'}
+        accessibilityLabel={value ? `${label}: ${value}. Toca para cambiarla` : `Seleccionar ${label.toLowerCase()}`}
         onPress={() => {
           if (selectedDate) setVisibleMonth(startOfMonth(selectedDate));
           setOpen((current) => !current);

@@ -14,6 +14,8 @@ function redemptionMessage(result) {
     return `${result.couponName || 'Cupón'}: canje exitoso. Llevas ${count} usos. ${remainingText}`;
   }
   if (result.status === 'limit_reached') return `${result.message} Te quedan ${remaining} usos.`;
+  if (result.status === 'not_started') return result.message || 'Este cupón todavía no está disponible.';
+  if (result.status === 'customer_limit_reached') return result.message || 'Este cupón alcanzó el límite de clientes.';
   if (result.status === 'expired') return 'Este cupón ya venció y no se puede canjear.';
   return result.message || 'No se pudo validar este cupón.';
 }

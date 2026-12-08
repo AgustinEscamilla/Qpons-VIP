@@ -517,21 +517,22 @@ export class BusinessService {
     const requestedCode = this.optionalText(input?.code, 80);
     const code = requestedCode ? requestedCode.toUpperCase() : await this.generateCouponCode();
     const maxRedemptions = this.validateMaxRedemptions(input?.maxRedemptions ?? 1);
+    const maxCustomers = this.validateMaxCustomers(input?.maxCustomers === undefined ? 100 : input.maxCustomers);
     const terms = this.optionalText(input?.terms, 2000);
     const media = this.validateCouponMedia(input);
     let expiration: Date | undefined;
-
-    if (input?.expiration) {
-      expiration = new Date(input.expiration);
-      if (Number.isNaN(expiration.getTime())) throw new BadRequestException('Escribe una fecha de vencimiento válida');
-      if (expiration.getTime() <= Date.now()) throw new BadRequestException('La fecha de vencimiento debe ser futura');
-    }
+    const availableFrom = this.validateCouponDate(input?.availableFrom, 'La fecha inicial no es válida');
+    const expirationDate = this.validateCouponDate(input?.expiration, 'La fecha final no es válida');
+    this.validateCouponDateRange(availableFrom, expirationDate);
+    if (expirationDate) expiration = new Date(`${expirationDate}T12:00:00.000Z`);
 
     const coupon = this.coupons.create({
       name,
       ...(description ? { description } : {}),
       ...(code ? { code } : {}),
       maxRedemptions,
+      maxCustomers,
+      ...(availableFrom ? { availableFrom } : {}),
       ...(terms ? { terms } : {}),
       ...media,
       ...(expiration ? { expiration } : {}),
@@ -558,6 +559,10 @@ export class BusinessService {
       const nextLimit = this.validateMaxRedemptions(input.maxRedemptions);
       coupon.maxRedemptions = nextLimit;
     }
+    if (input.maxCustomers !== undefined) coupon.maxCustomers = this.validateMaxCustomers(input.maxCustomers);
+    if (input.availableFrom !== undefined) {
+      coupon.availableFrom = this.validateCouponDate(input.availableFrom, 'La fecha inicial no es válida') ?? null;
+    }
     Object.assign(coupon, this.validateCouponMedia(input, coupon));
     if (input.code !== undefined) {
       const code = this.optionalText(input.code, 80)?.toUpperCase();
@@ -571,12 +576,11 @@ export class BusinessService {
       if (!input.expiration) {
         coupon.expiration = null as never;
       } else {
-        const expiration = new Date(input.expiration);
-        if (Number.isNaN(expiration.getTime())) throw new BadRequestException('Escribe una fecha de vencimiento válida');
-        if (expiration.getTime() <= Date.now()) throw new BadRequestException('La fecha de vencimiento debe ser futura');
-        coupon.expiration = expiration;
+        const expirationDate = this.validateCouponDate(input.expiration, 'La fecha final no es válida');
+        coupon.expiration = new Date(`${expirationDate}T12:00:00.000Z`);
       }
     }
+    this.validateCouponDateRange(coupon.availableFrom, coupon.expiration ? this.couponDateValue(coupon.expiration) : null);
 
     return this.coupons.save(coupon);
   }
@@ -595,7 +599,19 @@ export class BusinessService {
       if (!coupon || coupon.qrToken !== qrToken) throw new NotFoundException('Este código QR no corresponde a una promoción válida');
 
       const redemptions = manager.getRepository(CouponRedemption);
-      if (coupon.expiration && coupon.expiration.getTime() <= Date.now()) {
+      const today = new Date().toISOString().slice(0, 10);
+      if (coupon.availableFrom && coupon.availableFrom > today) {
+        return {
+          status: 'not_started',
+          success: false,
+          message: `Este cupón estará disponible desde el ${coupon.availableFrom}.`,
+          couponName: coupon.name,
+          totalUses: coupon.maxRedemptions,
+          redeemedUses: 0,
+          remainingUses: coupon.maxRedemptions,
+        };
+      }
+      if (coupon.expiration && this.couponDateValue(coupon.expiration) < today) {
         const customerUses = await redemptions.count({ where: { coupon: { id: coupon.id }, customer: { id: user.id } } });
         return {
           status: 'expired',
@@ -610,6 +626,29 @@ export class BusinessService {
 
       const customerUses = await redemptions.count({ where: { coupon: { id: coupon.id }, customer: { id: user.id } } });
       const remainingUses = Math.max(0, coupon.maxRedemptions - customerUses);
+
+      if (customerUses === 0 && coupon.maxCustomers !== null && coupon.maxCustomers !== undefined) {
+        const countResult = await redemptions.createQueryBuilder('redemption')
+          .innerJoin('redemption.coupon', 'coupon')
+          .innerJoin('redemption.customer', 'customer')
+          .where('coupon.id = :couponId', { couponId: coupon.id })
+          .select('COUNT(DISTINCT customer.id)', 'customerCount')
+          .getRawOne<{ customerCount: string }>();
+        const customerCount = Number(countResult?.customerCount || 0);
+        if (customerCount >= coupon.maxCustomers) {
+          return {
+            status: 'customer_limit_reached',
+            success: false,
+            message: 'Este cupón ya alcanzó el límite de clientes.',
+            couponName: coupon.name,
+            maxCustomers: coupon.maxCustomers,
+            redeemedCustomers: customerCount,
+            totalUses: coupon.maxRedemptions,
+            redeemedUses: 0,
+            remainingUses: coupon.maxRedemptions,
+          };
+        }
+      }
 
       if (remainingUses === 0) {
         return {
@@ -644,6 +683,35 @@ export class BusinessService {
       throw new BadRequestException('El límite por cliente debe ser un número entero entre 1 y 100000');
     }
     return maxRedemptions;
+  }
+
+  private validateMaxCustomers(value: unknown) {
+    if (value === null || value === undefined || value === '') return null;
+    const maxCustomers = Number(value);
+    if (!Number.isSafeInteger(maxCustomers) || maxCustomers < 1 || maxCustomers > 1_000_000) {
+      throw new BadRequestException('El límite de clientes debe ser un número entero entre 1 y 1000000');
+    }
+    return maxCustomers;
+  }
+
+  private validateCouponDate(value: string | null | undefined, message: string): string | null {
+    if (!value) return null;
+    const date = value.slice(0, 10);
+    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(date);
+    if (!match || new Date(`${date}T00:00:00.000Z`).toISOString().slice(0, 10) !== date) {
+      throw new BadRequestException(message);
+    }
+    return date;
+  }
+
+  private couponDateValue(value: Date | string): string {
+    return value instanceof Date ? value.toISOString().slice(0, 10) : String(value).slice(0, 10);
+  }
+
+  private validateCouponDateRange(startDate?: string | null, endDate?: string | null) {
+    if (startDate && endDate && startDate > endDate) {
+      throw new BadRequestException('La fecha inicial debe ser anterior o igual a la fecha final');
+    }
   }
 
   private validateCouponMedia(input: CreateCouponInput, current?: Coupon) {
@@ -780,14 +848,16 @@ export class BusinessService {
       ? await this.dataSource.getRepository(CouponRedemption).createQueryBuilder('redemption')
         .innerJoin('redemption.coupon', 'coupon')
         .innerJoin('coupon.storeId', 'store')
+        .innerJoin('redemption.customer', 'customer')
         .where('store.id IN (:...storeIds)', { storeIds })
         .select('coupon.id', 'couponId')
         .addSelect('COUNT(redemption.id)', 'redeemedCount')
+        .addSelect('COUNT(DISTINCT customer.id)', 'distinctCustomerCount')
         .groupBy('coupon.id')
-        .getRawMany<{ couponId: string; redeemedCount: string }>()
+        .getRawMany<{ couponId: string; redeemedCount: string; distinctCustomerCount: string }>()
       : [];
-    const redemptionsByCoupon = new Map(redemptionCounts.map(({ couponId, redeemedCount }) => [Number(couponId), Number(redeemedCount)]));
-    const couponsWithRedemptionCounts = coupons.map((coupon) => Object.assign(coupon, { redemptionCount: redemptionsByCoupon.get(coupon.id) || 0 }));
+    const redemptionsByCoupon = new Map(redemptionCounts.map(({ couponId, redeemedCount, distinctCustomerCount }) => [Number(couponId), { redemptionCount: Number(redeemedCount), distinctCustomerCount: Number(distinctCustomerCount) }]));
+    const couponsWithRedemptionCounts = coupons.map((coupon) => Object.assign(coupon, redemptionsByCoupon.get(coupon.id) || { redemptionCount: 0, distinctCustomerCount: 0 }));
     const companyHours = companyId
       ? await this.serviceHours.find({
           // Solo incluye horarios generales de la empresa, no los ya asociados a sucursales.

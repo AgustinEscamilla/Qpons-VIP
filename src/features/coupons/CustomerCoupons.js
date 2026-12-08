@@ -5,6 +5,7 @@ import { Button, Card, Header, Label } from '../../shared/components/UI.js';
 import { FavoriteButton } from '../../shared/components/FavoriteButton.js';
 import { getMediaUrl } from '../../services/api/client.js';
 import { getCouponQrValue } from './couponQr.js';
+import { formatCouponAvailability } from './couponAvailability.js';
 import { colors as C } from '../../shared/theme/colors.js';
 
 // Lista las promociones reales del catálogo que el cliente puede abrir y presentar.
@@ -48,7 +49,7 @@ export function CouponQrScreen({ coupon, onBack, isFavoriteCoupon, onToggleCoupo
             </View>
             <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15, marginTop: 10 }}>QR único de esta promoción. El servidor verifica el límite y registra cada canje.</Text>
             {coupon.code ? <Text style={{ color: C.navy, fontSize: 13, fontWeight: '800', letterSpacing: 1.2, marginTop: 12 }}>Código: {coupon.code}</Text> : null}
-            {coupon.expiration ? <Text style={{ color: C.pink, fontSize: 11, marginTop: 8 }}>Vence: {new Date(coupon.expiration).toLocaleDateString()}</Text> : null}
+            {formatCouponAvailability(coupon) ? <Text style={{ color: C.pink, fontSize: 11, marginTop: 8 }}>{formatCouponAvailability(coupon)}</Text> : null}
             {coupon.terms ? <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 12 }}>{coupon.terms}</Text> : null}
           </View>
         </Card>

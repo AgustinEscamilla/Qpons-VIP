@@ -7,6 +7,7 @@ import { CatalogAlerts, CatalogPromotionalVideos } from './CatalogPromotionalVid
 import { getMediaUrl } from '../../services/api/client.js';
 import { distanceKm, getDefaultCustomerLocation, sortStoresByDistance } from '../location/customerLocation.js';
 import { colors as C } from '../../shared/theme/colors.js';
+import { formatCouponAvailability } from '../coupons/couponAvailability.js';
 import { getPublicProfilePalette } from '../business/publicProfileLayout.js';
 
 function getStoreCategoryIds(store, categories) {
@@ -109,7 +110,7 @@ export function CustomerNearbyCatalog({ stores = [], coupons = [], categories = 
           return <View key={coupon.documentId || coupon.id} style={{ position: 'relative' }}>
             <Pressable onPress={() => onOpenCoupon(coupon)} accessibilityRole="button" style={{ flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 16, padding: 10, borderWidth: 1, borderColor: '#EEF0F5' }}>
             {couponImage ? <Image source={{ uri: couponImage }} resizeMode="cover" accessibilityLabel={`Imagen de ${coupon.name}`} style={{ width: 78, height: 78, borderRadius: 12, backgroundColor: C.pale }} /> : <View style={{ width: 78, height: 78, borderRadius: 12, backgroundColor: C.pale, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: C.pink, fontSize: 20, fontWeight: '900' }}>Q</Text></View>}
-            <View style={{ flex: 1, paddingHorizontal: 11 }}><Text numberOfLines={1} style={{ color: C.pink, fontSize: 10, fontWeight: '800' }}>{storeName}</Text><Label numberOfLines={2} style={{ fontSize: 13, marginTop: 4 }}>{coupon.name}</Label><Text numberOfLines={2} style={{ color: C.muted, fontSize: 10, lineHeight: 14, marginTop: 4 }}>{coupon.description || 'Consulta los detalles de esta promoción.'}</Text><Text style={{ color: C.green, fontSize: 9, fontWeight: '700', marginTop: 5 }}>{coupon.expiration ? `Válido hasta ${new Date(coupon.expiration).toLocaleDateString('es-MX')}` : 'Disponible en sucursal'}</Text></View>
+            <View style={{ flex: 1, paddingHorizontal: 11 }}><Text numberOfLines={1} style={{ color: C.pink, fontSize: 10, fontWeight: '800' }}>{storeName}</Text><Label numberOfLines={2} style={{ fontSize: 13, marginTop: 4 }}>{coupon.name}</Label><Text numberOfLines={2} style={{ color: C.muted, fontSize: 10, lineHeight: 14, marginTop: 4 }}>{coupon.description || 'Consulta los detalles de esta promoción.'}</Text><Text style={{ color: C.green, fontSize: 9, fontWeight: '700', marginTop: 5 }}>{formatCouponAvailability(coupon) || 'Disponible en sucursal'}</Text></View>
             <Text style={{ color: C.navy, fontSize: 10, fontWeight: '800' }}>Ver ›</Text>
             </Pressable>
             <FavoriteButton favorite={isFavoriteCoupon?.(coupon)} onPress={() => onToggleCoupon?.(coupon)} itemLabel={'el cupón ' + coupon.name} disabled={!favoritesReady} style={{ position: 'absolute', top: 7, right: 7 }} />

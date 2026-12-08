@@ -3,6 +3,7 @@ import { Alert, Image, Linking, Pressable, ScrollView, Text, View } from 'react-
 import { Card, Header, Label } from '../../shared/components/UI.js';
 import { getMediaUrl } from '../../services/api/client.js';
 import { colors as C } from '../../shared/theme/colors.js';
+import { formatCouponAvailability } from '../coupons/couponAvailability.js';
 
 const MEDIA_FIELDS = ['image_1', 'image_2', 'image_3', 'image_4', 'image_5'];
 const VIDEO_FIELDS = [
@@ -100,7 +101,7 @@ export function BusinessDetailScreen({ store, stores = [], coupons = [], service
           const image = coupon.image_1 ? getMediaUrl(coupon.image_1) : '';
           return <Card key={coupon.id} style={{ padding: 0, overflow: 'hidden' }}>
             {image ? <Image source={{ uri: image }} resizeMode="cover" accessibilityLabel={`Imagen de ${coupon.name}`} style={{ width: '100%', height: 160, backgroundColor: C.pale }} /> : null}
-            <View style={{ padding: 16 }}><Text style={{ color: C.pink, fontSize: 10, fontWeight: '800' }}>BENEFICIO QPONS VIP</Text><Label style={{ fontSize: 18, marginTop: 5 }}>{coupon.name}</Label><Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, marginTop: 5 }}>{coupon.description || 'Consulta esta promoción en la sucursal.'}</Text>{coupon.expiration ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 9 }}>Válido hasta {new Date(coupon.expiration).toLocaleDateString('es-MX')}</Text> : null}{previewOnly ? <View style={{ backgroundColor: C.navy, borderRadius: 24, alignItems: 'center', paddingVertical: 12, marginTop: 13 }}><Text style={{ color: C.white, fontWeight: '800', fontSize: 12 }}>Obtener cupón VIP →</Text></View> : <Pressable onPress={() => onOpenCoupon(coupon)} accessibilityRole="button" style={{ backgroundColor: C.navy, borderRadius: 24, alignItems: 'center', paddingVertical: 12, marginTop: 13 }}><Text style={{ color: C.white, fontWeight: '800', fontSize: 12 }}>Obtener cupón VIP →</Text></Pressable>}</View>
+            <View style={{ padding: 16 }}><Text style={{ color: C.pink, fontSize: 10, fontWeight: '800' }}>BENEFICIO QPONS VIP</Text><Label style={{ fontSize: 18, marginTop: 5 }}>{coupon.name}</Label><Text style={{ color: C.muted, fontSize: 12, lineHeight: 18, marginTop: 5 }}>{coupon.description || 'Consulta esta promoción en la sucursal.'}</Text>{formatCouponAvailability(coupon) ? <Text style={{ color: C.muted, fontSize: 10, marginTop: 9 }}>{formatCouponAvailability(coupon)}</Text> : null}{previewOnly ? <View style={{ backgroundColor: C.navy, borderRadius: 24, alignItems: 'center', paddingVertical: 12, marginTop: 13 }}><Text style={{ color: C.white, fontWeight: '800', fontSize: 12 }}>Obtener cupón VIP →</Text></View> : <Pressable onPress={() => onOpenCoupon(coupon)} accessibilityRole="button" style={{ backgroundColor: C.navy, borderRadius: 24, alignItems: 'center', paddingVertical: 12, marginTop: 13 }}><Text style={{ color: C.white, fontWeight: '800', fontSize: 12 }}>Obtener cupón VIP →</Text></Pressable>}</View>
           </Card>;
         })}
       </View>
