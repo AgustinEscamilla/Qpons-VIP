@@ -556,8 +556,6 @@ export class BusinessService {
     if (input.terms !== undefined) coupon.terms = this.optionalText(input.terms, 2000) ?? '';
     if (input.maxRedemptions !== undefined) {
       const nextLimit = this.validateMaxRedemptions(input.maxRedemptions);
-      const redeemedCount = await this.dataSource.getRepository(CouponRedemption).count({ where: { coupon: { id: coupon.id } } });
-      if (nextLimit < redeemedCount) throw new BadRequestException(`El límite no puede ser menor a los ${redeemedCount} canjes ya registrados`);
       coupon.maxRedemptions = nextLimit;
     }
     Object.assign(coupon, this.validateCouponMedia(input, coupon));
@@ -583,7 +581,7 @@ export class BusinessService {
     return this.coupons.save(coupon);
   }
 
-  // Registra un canje único por cliente y limita la cantidad total de clientes de la promoción.
+  // Registra cada uso por cliente y limita los usos que recibe cada cuenta.
   async redeemCoupon(user: AuthenticatedUser, couponId: number, input: RedeemCouponInput) {
     if (user.role !== UserRole.CUSTOMER) throw new ForbiddenException('Solo una cuenta de cliente puede canjear este cupón');
     const qrToken = this.requiredText(input?.qrToken, 'El código QR no es válido', 64);
@@ -597,54 +595,41 @@ export class BusinessService {
       if (!coupon || coupon.qrToken !== qrToken) throw new NotFoundException('Este código QR no corresponde a una promoción válida');
 
       const redemptions = manager.getRepository(CouponRedemption);
-      const redeemedCount = await redemptions.count({ where: { coupon: { id: coupon.id } } });
-      const remainingUses = Math.max(0, coupon.maxRedemptions - redeemedCount);
-      const existingRedemption = await redemptions.findOne({ where: { coupon: { id: coupon.id }, customer: { id: user.id } } });
-
-      if (existingRedemption) {
-        return {
-          status: 'already_redeemed',
-          success: false,
-          message: 'Este código QR ya fue escaneado con tu cuenta.',
-          couponName: coupon.name,
-          totalUses: coupon.maxRedemptions,
-          redeemedUses: redeemedCount,
-          remainingUses,
-        };
-      }
-
       if (coupon.expiration && coupon.expiration.getTime() <= Date.now()) {
+        const customerUses = await redemptions.count({ where: { coupon: { id: coupon.id }, customer: { id: user.id } } });
         return {
           status: 'expired',
           success: false,
           message: 'Este cupón ya venció.',
           couponName: coupon.name,
           totalUses: coupon.maxRedemptions,
-          redeemedUses: redeemedCount,
-          remainingUses,
+          redeemedUses: customerUses,
+          remainingUses: Math.max(0, coupon.maxRedemptions - customerUses),
         };
       }
+
+      const customerUses = await redemptions.count({ where: { coupon: { id: coupon.id }, customer: { id: user.id } } });
+      const remainingUses = Math.max(0, coupon.maxRedemptions - customerUses);
 
       if (remainingUses === 0) {
         return {
           status: 'limit_reached',
           success: false,
-          message: 'Este código QR ya alcanzó el total de escaneos permitidos.',
+          message: 'Ya usaste todos los canjes disponibles para ti en este cupón.',
           couponName: coupon.name,
           totalUses: coupon.maxRedemptions,
-          redeemedUses: redeemedCount,
+          redeemedUses: customerUses,
           remainingUses,
         };
       }
 
       await redemptions.save(redemptions.create({ coupon, customer: { id: user.id } as User }));
-      const nextRedeemedCount = redeemedCount + 1;
+      const nextRedeemedCount = customerUses + 1;
       const nextRemainingUses = coupon.maxRedemptions - nextRedeemedCount;
-
       return {
         status: 'redeemed',
         success: true,
-        message: 'Código QR escaneado con éxito.',
+        message: 'Tu canje fue exitoso.',
         couponName: coupon.name,
         totalUses: coupon.maxRedemptions,
         redeemedUses: nextRedeemedCount,
@@ -656,7 +641,7 @@ export class BusinessService {
   private validateMaxRedemptions(value: unknown) {
     const maxRedemptions = Number(value);
     if (!Number.isSafeInteger(maxRedemptions) || maxRedemptions < 1 || maxRedemptions > 100_000) {
-      throw new BadRequestException('El límite total debe ser un número entero entre 1 y 100000');
+      throw new BadRequestException('El límite por cliente debe ser un número entero entre 1 y 100000');
     }
     return maxRedemptions;
   }

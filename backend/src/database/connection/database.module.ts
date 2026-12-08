@@ -4,6 +4,7 @@ import { TypeOrmModule } from '@nestjs/typeorm';
 import { databaseEntities } from '../entities/index.js';
 import { CouponRedemptions20261207000000 } from '../migrations/coupon-redemptions-20261207.migration.js';
 import { BusinessAnnouncements20261208000000 } from '../migrations/business-announcements-20261208.migration.js';
+import { CouponRedemptionsPerCustomer20261208010000 } from '../migrations/coupon-redemptions-per-customer-20261208.migration.js';
 
 // Encapsula la conexión Postgres y concentra su configuración en variables de entorno.
 @Module({
@@ -31,7 +32,7 @@ import { BusinessAnnouncements20261208000000 } from '../migrations/business-anno
               }),
           ssl: config.get<string>('DB_SSL') === 'true' ? true : undefined,
           entities: databaseEntities,
-          migrations: [CouponRedemptions20261207000000, BusinessAnnouncements20261208000000],
+          migrations: [CouponRedemptions20261207000000, BusinessAnnouncements20261208000000, CouponRedemptionsPerCustomer20261208010000],
           migrationsRun: config.get<string>('DB_MIGRATIONS_RUN', isProduction ? 'true' : 'false') === 'true',
           // En producción se requiere activar el sync solo al inicializar una base vacía.
           synchronize: config.get('DB_SYNCHRONIZE', isProduction ? 'false' : 'true') === 'true',

@@ -52,7 +52,7 @@ export function CouponQrScreen({ coupon, onBack, isFavoriteCoupon, onToggleCoupo
             {coupon.terms ? <Text style={{ color: C.muted, fontSize: 10, lineHeight: 15, marginTop: 12 }}>{coupon.terms}</Text> : null}
           </View>
         </Card>
-        <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15 }}>El QR está vinculado a esta promoción y solo se registra una vez por cuenta de cliente.</Text>
+        <Text style={{ color: C.muted, fontSize: 10, textAlign: 'center', lineHeight: 15 }}>Los usos disponibles para ti dependen del límite por cliente que configuró el negocio.</Text>
       </>}
     </View>
   );

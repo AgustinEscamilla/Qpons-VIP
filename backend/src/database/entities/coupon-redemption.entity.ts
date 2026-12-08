@@ -4,7 +4,7 @@ import { Coupon } from './coupon.entity.js';
 import { User } from './user.entity.js';
 
 @Entity('coupon_redemptions')
-@Index('UQ_coupon_redemptions_coupon_customer', ['coupon', 'customer'], { unique: true })
+@Index('IDX_coupon_redemptions_coupon_customer', ['coupon', 'customer'])
 export class CouponRedemption {
   @PrimaryGeneratedColumn()
   id!: number;
